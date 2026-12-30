@@ -1,0 +1,181 @@
+import streamlit as st
+
+from datetime import date
+from src.database import execute_query, fetch_data
+from src.calories import SPORTS, estimate_activity_calories
+
+
+def delete_activity(entry_ids):
+    click = st.session_state.get("activity_delete_action")
+    if click is None:
+        return
+
+    activity_id = int(entry_ids[click.row])
+    execute_query(
+        "DELETE FROM activities WHERE id = ?",
+        (activity_id,)
+    )
+
+
+def activity_page():
+
+    st.title("🏃 Sporttracking")
+
+    st.subheader("Aktivität hinzufügen")
+
+    with st.form("activity_form"):
+
+        selected_date = st.date_input(
+            "Datum",
+            date.today()
+        )
+
+        sport = st.selectbox(
+            "Sportart",
+            list(SPORTS.keys())
+        )
+
+        intensity = st.selectbox(
+            "Intensität",
+            ["normal", "intensiv"]
+        )
+
+        weight = st.number_input(
+            "Körpergewicht (kg)",
+            min_value=30.0,
+            max_value=250.0,
+            value=80.0,
+            step=0.5
+        )
+
+        duration = st.number_input(
+            "Trainingsdauer (Minuten)",
+            min_value=1,
+            value=60
+        )
+
+        notes = st.text_area("Notizen")
+
+        submitted = st.form_submit_button(
+            "Kalorienverbrauch berechnen & speichern"
+        )
+
+        if submitted:
+
+            calories = estimate_activity_calories(
+                sport=sport,
+                intensity=intensity,
+                weight=weight,
+                duration=duration
+            )
+
+            execute_query("""
+                INSERT INTO activities
+                (date, sport, duration, distance,
+                calories_burned, notes)
+                VALUES (?, ?, ?, ?, ?, ?)
+            """, (
+                str(selected_date),
+                sport,
+                duration,
+                0,
+                calories,
+                notes
+            ))
+
+            st.success(
+                f"Aktivität gespeichert! Geschätzter Verbrauch: {calories} kcal"
+            )
+
+            st.rerun()
+
+    st.divider()
+
+    # =====================================
+    # AKTIVITÄTEN
+    # =====================================
+
+    st.subheader("Deine Aktivitäten")
+
+    df = fetch_data(
+        "SELECT * FROM activities ORDER BY date DESC, id DESC"
+    )
+
+    if not df.empty:
+
+        table_df = df.copy()
+        table_df["delete"] = ":material/delete:"
+
+        st.dataframe(
+            table_df,
+            hide_index=True,
+            column_config={
+                "delete": st.column_config.ButtonColumn(
+                    "Löschen",
+                    help="Aktivität löschen",
+                    type="tertiary",
+                    on_click=delete_activity,
+                    args=(tuple(df["id"].astype(int)),),
+                    key="activity_delete_action"
+                )
+            },
+            alt="Gespeicherte sportliche Aktivitäten"
+        )
+
+        st.divider()
+
+        # =====================================
+        # GESAMTÜBERSICHT
+        # =====================================
+
+        st.subheader("📊 Gesamtübersicht")
+
+        dates = sorted(
+            df["date"].unique(),
+            reverse=True
+        )
+
+        selected_overview_date = st.selectbox(
+            "Datum auswählen",
+            dates,
+            key="overview_date"
+        )
+
+        # Daten für ausgewähltes Datum filtern
+        daily_df = df[
+            df["date"] == selected_overview_date
+        ]
+
+        # Trainingszeit für ausgewähltes Datum
+        total_duration = daily_df["duration"].sum()
+
+        # Kalorien für ausgewähltes Datum
+        total_calories = daily_df["calories_burned"].sum()
+
+        # Anzahl Aktivitäten
+        total_activities = len(daily_df)
+
+        col1, col2, col3 = st.columns(3)
+
+        col1.metric(
+            "Trainingszeit",
+            f"{total_duration:.0f} Minuten"
+        )
+
+        col2.metric(
+            "Kalorienverbrauch",
+            f"{total_calories:.0f} kcal"
+        )
+
+        col3.metric(
+            "Aktivitäten",
+            f"{total_activities}"
+        )
+
+    else:
+
+        st.info("Noch keine Aktivitäten vorhanden.")
+
+   
+
+    

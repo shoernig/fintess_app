@@ -1,0 +1,397 @@
+import streamlit as st
+import pandas as pd
+import calendar
+
+from datetime import date, timedelta
+
+from src.database import execute_query, fetch_data
+
+
+def female_stuff():
+
+    st.title("👩🏽 Female Page")
+    st.subheader("🌸 Zyklus Tracker")
+
+    # --------------------------------------------------
+    # DATENBANKTABELLE
+    # --------------------------------------------------
+
+    execute_query("""
+        CREATE TABLE IF NOT EXISTS periods (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            start_date DATE NOT NULL,
+            end_date DATE
+        )
+    """)
+
+    execute_query("""
+        CREATE TABLE IF NOT EXISTS cycle_settings (
+            key TEXT PRIMARY KEY,
+            value INTEGER NOT NULL
+        )
+    """)
+
+    # --------------------------------------------------
+    # ZYKLUS-EINSTELLUNGEN
+    # --------------------------------------------------
+
+    st.subheader("⚙️ Zyklus-Einstellungen")
+
+    settings = fetch_data(
+        "SELECT key, value FROM cycle_settings"
+    )
+    saved_settings = (
+        dict(zip(settings["key"], settings["value"]))
+        if not settings.empty
+        else {}
+    )
+
+    with st.form("cycle_settings_form"):
+        col1, col2 = st.columns(2)
+
+        with col1:
+            cycle_length = st.number_input(
+                "Zykluslänge in Tagen",
+                min_value=21,
+                max_value=40,
+                value=int(saved_settings.get("cycle_length", 28))
+            )
+
+        with col2:
+            period_duration = st.number_input(
+                "Periodendauer in Tagen",
+                min_value=2,
+                max_value=10,
+                value=int(saved_settings.get("period_duration", 5))
+            )
+
+        if st.form_submit_button("Einstellungen speichern"):
+            execute_query(
+                """
+                INSERT INTO cycle_settings (key, value) VALUES (?, ?)
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value
+                """,
+                ("cycle_length", int(cycle_length))
+            )
+            execute_query(
+                """
+                INSERT INTO cycle_settings (key, value) VALUES (?, ?)
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value
+                """,
+                ("period_duration", int(period_duration))
+            )
+            st.success("Zykluseinstellungen wurden gespeichert!")
+            st.rerun()
+
+    st.divider()
+
+    # --------------------------------------------------
+    # PERIODE EINTRAGEN
+    # --------------------------------------------------
+
+    st.subheader("🩸 Periode eintragen")
+
+    with st.form("period_form"):
+
+        start_date = st.date_input(
+            "Erster Tag der Periode",
+            value=date.today()
+        )
+
+        end_date = st.date_input(
+            "Letzter Tag der Periode",
+            value=date.today() + timedelta(days=4)
+        )
+
+        submitted = st.form_submit_button("Periode speichern")
+
+        if submitted:
+
+            if end_date < start_date:
+                st.error(
+                    "Das Enddatum darf nicht vor dem Startdatum liegen."
+                )
+
+            else:
+                execute_query(
+                    """
+                    INSERT INTO periods (start_date, end_date)
+                    VALUES (?, ?)
+                    """,
+                    (start_date, end_date)
+                )
+
+                st.success("Periode wurde gespeichert!")
+                st.rerun()
+
+    st.divider()
+
+    # --------------------------------------------------
+    # GESPEICHERTE PERIODEN LADEN
+    # --------------------------------------------------
+
+    periods = fetch_data("""
+        SELECT id, start_date, end_date
+        FROM periods
+        ORDER BY start_date DESC
+    """)
+
+    if periods.empty:
+        st.info(
+            "Trage zunächst deine letzte Periode ein, "
+            "um deinen Zyklus-Kalender zu sehen."
+        )
+        return
+
+    # --------------------------------------------------
+    # LETZTE PERIODE
+    # --------------------------------------------------
+
+    last_period = periods.iloc[0]
+
+    last_period_start = date.fromisoformat(
+        str(last_period["start_date"])[:10]
+    )
+
+    if pd.notna(last_period["end_date"]):
+
+        last_period_end = date.fromisoformat(
+            str(last_period["end_date"])[:10]
+        )
+
+    else:
+
+        last_period_end = (
+            last_period_start
+            + timedelta(days=period_duration - 1)
+        )
+
+    today = date.today()
+
+    # --------------------------------------------------
+    # ZYKLUSBERECHNUNGEN
+    # --------------------------------------------------
+
+    next_period = (
+        last_period_start
+        + timedelta(days=int(cycle_length))
+    )
+
+    ovulation = (
+        last_period_start
+        + timedelta(days=int(cycle_length) - 14)
+    )
+
+    fertile_start = ovulation - timedelta(days=5)
+    fertile_end = ovulation + timedelta(days=1)
+
+    cycle_day = (
+        (today - last_period_start).days
+        % int(cycle_length)
+    ) + 1
+
+    # --------------------------------------------------
+    # AKTUELLER ZYKLUS
+    # --------------------------------------------------
+
+    st.subheader("📊 Dein aktueller Zyklus")
+
+    col1, col2, col3 = st.columns(3)
+
+    with col1:
+        st.metric(
+            "Zyklustag",
+            cycle_day
+        )
+
+    with col2:
+        st.metric(
+            "Nächste Periode",
+            next_period.strftime("%d.%m.%Y")
+        )
+
+    with col3:
+        st.metric(
+            "Eisprung (geschätzt)",
+            ovulation.strftime("%d.%m.%Y")
+        )
+
+    st.divider()
+
+    # --------------------------------------------------
+    # KALENDERANSICHT
+    # --------------------------------------------------
+
+    st.subheader("📅 Zyklus-Kalender")
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+
+        year = st.selectbox(
+            "Jahr",
+            range(today.year - 1, today.year + 3),
+            index=1
+        )
+
+    with col2:
+
+        month = st.selectbox(
+            "Monat",
+            range(1, 13),
+            index=today.month - 1,
+            format_func=lambda m: calendar.month_name[m]
+        )
+
+    st.markdown("""
+    <style>
+    .cycle-day {
+        min-height: 55px;
+        padding: 8px 2px;
+        border-radius: 9px;
+        text-align: center;
+        margin: 2px;
+        font-size: 14px;
+        border: 1px solid rgba(128,128,128,0.2);
+    }
+
+    .period {
+        background-color: #f7b6c2;
+        color: #651b2b;
+    }
+
+    .fertile {
+        background-color: #c9e8d0;
+        color: #174b2b;
+    }
+
+    .ovulation {
+        background-color: #a9d8bd;
+        color: #123d26;
+        border: 2px solid #28734b;
+        font-weight: bold;
+    }
+
+    .today {
+        outline: 2px solid #4385e8;
+        font-weight: bold;
+    }
+
+    .outside {
+        opacity: 0.3;
+    }
+    </style>
+    """, unsafe_allow_html=True)
+
+    st.markdown(
+        f"### {calendar.month_name[month]} {year}"
+    )
+
+    # Wochentage
+    cols = st.columns(7)
+
+    for col, day_name in zip(
+        cols,
+        ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
+    ):
+
+        col.markdown(
+            f"**{day_name}**"
+        )
+
+    # Kalender erstellen
+    cal = calendar.Calendar(firstweekday=0)
+
+    weeks = cal.monthdatescalendar(year, month)
+
+    for week in weeks:
+
+        cols = st.columns(7)
+
+        for col, day in zip(cols, week):
+
+            css_class = "cycle-day"
+
+            if day.month != month:
+                css_class += " outside"
+
+            # Zyklustag berechnen
+            cycle_day_number = (
+                (day - last_period_start).days
+                % int(cycle_length)
+            )
+
+            # Periodentage
+            if cycle_day_number < int(period_duration):
+                css_class += " period"
+
+            # Fruchtbare Tage
+            if fertile_start <= day <= fertile_end:
+                css_class += " fertile"
+
+            # Eisprung
+            if day == ovulation:
+                css_class += " ovulation"
+
+            # Heutiger Tag
+            if day == today:
+                css_class += " today"
+
+            col.markdown(
+                f'<div class="{css_class}">{day.day}</div>',
+                unsafe_allow_html=True
+            )
+
+    # Legende
+    st.markdown("""
+    **Legende:**
+
+    🩸 Periode · 🌸 Fruchtbare Tage · ⭐ Eisprung · 🔵 Heute
+    """)
+
+    st.info(
+        f"🌸 Geschätzter Eisprung: "
+        f"{ovulation.strftime('%d.%m.%Y')}  \n"
+        f"🩸 Nächste Periode: "
+        f"{next_period.strftime('%d.%m.%Y')}"
+    )
+
+    st.divider()
+
+    # --------------------------------------------------
+    # BISHERIGE PERIODEN
+    # --------------------------------------------------
+
+    st.subheader("📖 Deine bisherigen Perioden")
+
+    for _, period in periods.iterrows():
+
+        p_start = date.fromisoformat(
+            str(period["start_date"])[:10]
+        )
+
+        if pd.notna(period["end_date"]):
+
+            p_end = date.fromisoformat(
+                str(period["end_date"])[:10]
+            )
+
+            end_text = p_end.strftime("%d.%m.%Y")
+
+        else:
+
+            end_text = "Nicht angegeben"
+
+        st.write(
+            f"🩸 {p_start.strftime('%d.%m.%Y')} – {end_text}"
+        )
+
+    # --------------------------------------------------
+    # HINWEIS
+    # --------------------------------------------------
+
+    st.caption(
+        "Hinweis: Eisprung und fruchtbare Tage sind Schätzungen. "
+        "Auch bei einem regelmäßigen Zyklus können sie variieren. "
+        "Der Kalender eignet sich nicht zur sicheren Verhütung."
+    )

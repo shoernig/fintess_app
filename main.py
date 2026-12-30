@@ -28,7 +28,7 @@ page = st.sidebar.radio(
         "Ernährung",
         "Sport", 
         "Hobbys (Musik, Kunst, etc.)",
-        "Frauen Stuff"
+        "Perioden- und Zyklus-Tracking 🩸🌸",
     ]
 )
 

@@ -21,45 +21,57 @@ SECRETS_PATH = PROJECT_ROOT / ".streamlit" / "secrets.toml"
 REQUIRED_SOURCE_TABLES = {"nutrition", "activities", "hobbies"}
 
 
+def _read_source_rows(
+    source: sqlite3.Connection,
+) -> dict[str, list[dict[str, Any]]]:
+    existing_tables = {
+        row[0]
+        for row in source.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table'"
+        )
+    }
+    missing_required = REQUIRED_SOURCE_TABLES - existing_tables
+    if missing_required:
+        raise RuntimeError(
+            "SQLite database is missing required tables: "
+            + ", ".join(sorted(missing_required))
+        )
+
+    table_rows = {}
+    for table, columns in TABLE_COLUMNS.items():
+        if table not in existing_tables:
+            print(f"SQLite table {table!r} is absent; skipping it.")
+            table_rows[table] = []
+            continue
+
+        selected_columns = ", ".join(f'"{column}"' for column in columns)
+        ordering = "id" if "id" in columns else "key"
+        cursor = source.execute(
+            f'SELECT {selected_columns} FROM "{table}" ORDER BY "{ordering}"'
+        )
+        table_rows[table] = []
+        for result in cursor.fetchall():
+            row = dict(zip(columns, result))
+            for column in DATE_COLUMNS.get(table, ()):
+                if row[column] is not None:
+                    row[column] = date.fromisoformat(str(row[column])[:10])
+            table_rows[table].append(row)
+
+    return table_rows
+
+
 def load_source_rows(source_path: Path) -> dict[str, list[dict[str, Any]]]:
     source_uri = f"{source_path.resolve().as_uri()}?mode=ro"
     with sqlite3.connect(source_uri, uri=True) as source:
-        existing_tables = {
-            row[0]
-            for row in source.execute(
-                "SELECT name FROM sqlite_master WHERE type = 'table'"
-            )
-        }
-        missing_required = REQUIRED_SOURCE_TABLES - existing_tables
-        if missing_required:
-            raise RuntimeError(
-                "SQLite database is missing required tables: "
-                + ", ".join(sorted(missing_required))
-            )
+        return _read_source_rows(source)
 
-        table_rows = {}
-        for table, columns in TABLE_COLUMNS.items():
-            if table not in existing_tables:
-                print(f"SQLite table {table!r} is absent; skipping it.")
-                table_rows[table] = []
-                continue
 
-            selected_columns = ", ".join(f'"{column}"' for column in columns)
-            ordering = "id" if "id" in columns else "key"
-            cursor = source.execute(
-                f'SELECT {selected_columns} FROM "{table}" ORDER BY "{ordering}"'
-            )
-            table_rows[table] = []
-            for result in cursor.fetchall():
-                row = dict(zip(columns, result))
-                for column in DATE_COLUMNS.get(table, ()):
-                    if row[column] is not None:
-                        row[column] = date.fromisoformat(
-                            str(row[column])[:10]
-                        )
-                table_rows[table].append(row)
-
-    return table_rows
+def load_source_rows_from_bytes(
+    source_data: bytes,
+) -> dict[str, list[dict[str, Any]]]:
+    with sqlite3.connect(":memory:") as source:
+        source.deserialize(source_data)
+        return _read_source_rows(source)
 
 
 def load_database_url() -> str:
@@ -68,8 +80,10 @@ def load_database_url() -> str:
     return secrets["connections"]["supabase"]["url"]
 
 
-def migrate(source_path: Path, database_url: str) -> None:
-    table_rows = load_source_rows(source_path)
+def migrate_rows(
+    table_rows: dict[str, list[dict[str, Any]]],
+    database_url: str,
+) -> dict[str, int]:
     engine = create_engine(database_url, pool_pre_ping=True)
 
     try:
@@ -119,8 +133,12 @@ def migrate(source_path: Path, database_url: str) -> None:
     finally:
         engine.dispose()
 
-    for table, rows in table_rows.items():
-        print(f"{table}: {len(rows)} rows imported")
+    return {table: len(rows) for table, rows in table_rows.items()}
+
+
+def migrate(source_path: Path, database_url: str) -> dict[str, int]:
+    table_rows = load_source_rows(source_path)
+    return migrate_rows(table_rows, database_url)
 
 
 def main() -> None:
@@ -157,7 +175,9 @@ def main() -> None:
             f"{SECRETS_PATH}; missing key {error}."
         )
 
-    migrate(args.source, database_url)
+    imported_rows = migrate(args.source, database_url)
+    for table, row_count in imported_rows.items():
+        print(f"{table}: {row_count} rows imported")
     print("Import complete. The original SQLite database was not modified.")
 
 

@@ -51,5 +51,11 @@ personal data to Supabase. It refuses to import into non-empty tables. Missing
 optional cycle tables in an older SQLite database are reported and skipped.
 Review the printed row counts after the import before using the hosted app.
 
+Alternatively, the authenticated app has a **Datenimport** page. Upload the
+SQLite file there, confirm the action, and the same empty-target check applies.
+The file is processed in memory by the app server and is not written as a
+persistent file. Only upload it if you trust the app deployment and its
+configured Supabase connection.
+
 The SQLite database is ignored by Git. Keep a separate backup until you have
 confirmed that the imported records appear correctly in the private app.

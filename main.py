@@ -7,6 +7,7 @@ from src.nutrition import nutrition_page
 from src.activity import activity_page
 from src.female_numbers import female_stuff
 from src.other_hobbys import hobbys
+from src.data_import import data_import_page
 
 
 st.set_page_config(
@@ -31,6 +32,7 @@ page = st.sidebar.radio(
         "Sport", 
         "Hobbys (Musik, Kunst, etc.)",
         "Perioden- und Zyklus-Tracking 🩸🌸",
+        "Datenimport",
     ],
     label_visibility="collapsed",
 )
@@ -56,3 +58,7 @@ elif page == "Perioden- und Zyklus-Tracking 🩸🌸":
 elif page == "Hobbys (Musik, Kunst, etc.)":
 
     hobbys()
+
+elif page == "Datenimport":
+
+    data_import_page()

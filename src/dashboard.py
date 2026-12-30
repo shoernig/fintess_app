@@ -229,6 +229,19 @@ def dashboard_page():
         )
 
     activity_styles = []
+    calendar_weeks = calendar.Calendar(firstweekday=0).monthdatescalendar(
+        selected_year,
+        selected_month
+    )
+    calendar_day_styles = []
+    for week in calendar_weeks:
+        for day in week:
+            day_key = f"calendar_day_{day.isoformat()}"
+            calendar_day_styles.append(
+                f".st-key-{day_key}[data-testid='stVerticalBlock'] "
+                "{ padding: 2px 4px !important; }"
+            )
+
     for activity_date, activities in activities_by_day.items():
         for index, (activity_name, _) in enumerate(activities):
             activity_key = f"calendar_activity_{activity_date.isoformat()}_{index}"
@@ -237,47 +250,57 @@ def dashboard_page():
             activity_styles.append(
                 f".st-key-{activity_key} {{ "
                 f"border: 2px solid {color}; border-radius: 0.5rem; "
-                f"padding: 0.25rem 0.5rem; background-color: {background_color}; "
-                "color: #000; "
+                f"padding: 0.125rem 0.1rem; "
+                f"background-color: {background_color}; color: #000; "
                 "} "
-                f".st-key-{activity_key} p {{ color: #000 !important; }}"
+                f".st-key-{activity_key} p {{ "
+                "color: #000 !important; font-size: 0.75rem; "
+                "overflow-wrap: anywhere; }"
             )
 
-    if activity_styles:
-        st.html(f"<style>{''.join(activity_styles)}</style>")
+    if activity_styles or calendar_day_styles:
+        st.html(
+            f"<style>{''.join(activity_styles + calendar_day_styles)}</style>"
+        )
 
     if month_sports.empty and month_hobbies.empty:
         st.info("Für diesen Monat sind noch keine Aktivitäten eingetragen.")
 
     st.markdown(f"### {months[selected_month - 1]} {selected_year}")
 
-    weekday_columns = st.columns(7)
-    for column, weekday in zip(
-        weekday_columns,
-        ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
-    ):
-        column.markdown(f"**{weekday}**")
+    weekday_grid = st.grid(
+        7,
+        min_column_width=36,
+        gap="xxsmall"
+    )
+    for weekday in ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]:
+        weekday_grid.markdown(f"**{weekday}**")
 
-    for week in calendar.Calendar(firstweekday=0).monthdatescalendar(
-        selected_year,
-        selected_month
-    ):
-        day_columns = st.columns(7)
-        for column, day in zip(day_columns, week):
-            with column.container(border=True):
-                if day.month == selected_month:
-                    day_label = f"**{day.day}**"
-                    if day in period_days:
-                        day_label += " :small[🩸]"
-                    st.markdown(day_label)
-                    for index, (activity_name, activity_type) in enumerate(
-                        activities_by_day.get(day, [])
-                    ):
-                        activity_key = (
-                            f"calendar_activity_{day.isoformat()}_{index}"
-                        )
-                        with st.container(key=activity_key):
-                            st.markdown(
-                                f":material/{activity_icon(activity_type, activity_name)}: "
-                                f"{activity_name}"
+    for week in calendar_weeks:
+        day_grid = st.grid(
+            7,
+            min_column_width=36,
+            gap="xxsmall"
+        )
+        for day in week:
+            with day_grid.cell():
+                with st.container(
+                    key=f"calendar_day_{day.isoformat()}",
+                    border=True
+                ):
+                    if day.month == selected_month:
+                        day_label = f"**{day.day}**"
+                        if day in period_days:
+                            day_label += " :small[🩸]"
+                        st.markdown(day_label)
+                        for index, (activity_name, activity_type) in enumerate(
+                            activities_by_day.get(day, [])
+                        ):
+                            activity_key = (
+                                f"calendar_activity_{day.isoformat()}_{index}"
                             )
+                            with st.container(key=activity_key):
+                                st.markdown(
+                                    f":material/{activity_icon(activity_type, activity_name)}:  \n"
+                                    f"{activity_name}"
+                                )

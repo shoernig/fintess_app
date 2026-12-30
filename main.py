@@ -46,7 +46,7 @@ elif page == "Sport":
 
     activity_page()
 
-elif page == "Frauen Stuff":
+elif page == "Perioden- und Zyklus-Tracking 🩸🌸":
 
     female_stuff()
 

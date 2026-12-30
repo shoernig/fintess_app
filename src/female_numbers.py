@@ -288,16 +288,13 @@ def female_stuff():
     )
 
     # Wochentage
-    cols = st.columns(7)
-
-    for col, day_name in zip(
-        cols,
-        ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
-    ):
-
-        col.markdown(
-            f"**{day_name}**"
-        )
+    weekday_grid = st.grid(
+        7,
+        min_column_width=36,
+        gap="xxsmall"
+    )
+    for day_name in ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]:
+        weekday_grid.markdown(f"**{day_name}**")
 
     # Kalender erstellen
     cal = calendar.Calendar(firstweekday=0)
@@ -306,41 +303,39 @@ def female_stuff():
 
     for week in weeks:
 
-        cols = st.columns(7)
+        day_grid = st.grid(
+            7,
+            min_column_width=36,
+            gap="xxsmall"
+        )
+        for day in week:
+            with day_grid.cell():
+                css_class = "cycle-day"
 
-        for col, day in zip(cols, week):
+                if day.month != month:
+                    css_class += " outside"
 
-            css_class = "cycle-day"
+                cycle_day_number = (
+                    (day - last_period_start).days
+                    % int(cycle_length)
+                )
 
-            if day.month != month:
-                css_class += " outside"
+                if cycle_day_number < int(period_duration):
+                    css_class += " period"
 
-            # Zyklustag berechnen
-            cycle_day_number = (
-                (day - last_period_start).days
-                % int(cycle_length)
-            )
+                if fertile_start <= day <= fertile_end:
+                    css_class += " fertile"
 
-            # Periodentage
-            if cycle_day_number < int(period_duration):
-                css_class += " period"
+                if day == ovulation:
+                    css_class += " ovulation"
 
-            # Fruchtbare Tage
-            if fertile_start <= day <= fertile_end:
-                css_class += " fertile"
+                if day == today:
+                    css_class += " today"
 
-            # Eisprung
-            if day == ovulation:
-                css_class += " ovulation"
-
-            # Heutiger Tag
-            if day == today:
-                css_class += " today"
-
-            col.markdown(
-                f'<div class="{css_class}">{day.day}</div>',
-                unsafe_allow_html=True
-            )
+                st.markdown(
+                    f'<div class="{css_class}">{day.day}</div>',
+                    unsafe_allow_html=True
+                )
 
     # Legende
     st.markdown("""

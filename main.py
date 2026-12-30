@@ -1,5 +1,6 @@
 import streamlit as st
 
+from src.authentication import require_single_user_access
 from src.database import init_database
 from src.dashboard import dashboard_page
 from src.nutrition import nutrition_page
@@ -14,7 +15,8 @@ st.set_page_config(
     layout="wide"
 )
 
-# Datenbank initialisieren
+require_single_user_access()
+
 init_database()
 
 
@@ -22,14 +24,15 @@ init_database()
 st.sidebar.title("💪 My Fitness Tracker")
 
 page = st.sidebar.radio(
-    "",
+    "Navigation",
     [
         "Dashboard",
         "Ernährung",
         "Sport", 
         "Hobbys (Musik, Kunst, etc.)",
         "Perioden- und Zyklus-Tracking 🩸🌸",
-    ]
+    ],
+    label_visibility="collapsed",
 )
 
 

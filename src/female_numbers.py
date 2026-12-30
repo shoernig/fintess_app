@@ -13,25 +13,6 @@ def female_stuff():
     st.subheader("🌸 Zyklus Tracker")
 
     # --------------------------------------------------
-    # DATENBANKTABELLE
-    # --------------------------------------------------
-
-    execute_query("""
-        CREATE TABLE IF NOT EXISTS periods (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            start_date DATE NOT NULL,
-            end_date DATE
-        )
-    """)
-
-    execute_query("""
-        CREATE TABLE IF NOT EXISTS cycle_settings (
-            key TEXT PRIMARY KEY,
-            value INTEGER NOT NULL
-        )
-    """)
-
-    # --------------------------------------------------
     # ZYKLUS-EINSTELLUNGEN
     # --------------------------------------------------
 
@@ -68,17 +49,19 @@ def female_stuff():
         if st.form_submit_button("Einstellungen speichern"):
             execute_query(
                 """
-                INSERT INTO cycle_settings (key, value) VALUES (?, ?)
+                INSERT INTO cycle_settings (key, value)
+                VALUES (:key, :value)
                 ON CONFLICT(key) DO UPDATE SET value = excluded.value
                 """,
-                ("cycle_length", int(cycle_length))
+                {"key": "cycle_length", "value": int(cycle_length)}
             )
             execute_query(
                 """
-                INSERT INTO cycle_settings (key, value) VALUES (?, ?)
+                INSERT INTO cycle_settings (key, value)
+                VALUES (:key, :value)
                 ON CONFLICT(key) DO UPDATE SET value = excluded.value
                 """,
-                ("period_duration", int(period_duration))
+                {"key": "period_duration", "value": int(period_duration)}
             )
             st.success("Zykluseinstellungen wurden gespeichert!")
             st.rerun()
@@ -116,9 +99,9 @@ def female_stuff():
                 execute_query(
                     """
                     INSERT INTO periods (start_date, end_date)
-                    VALUES (?, ?)
+                    VALUES (:start_date, :end_date)
                     """,
-                    (start_date, end_date)
+                    {"start_date": start_date, "end_date": end_date}
                 )
 
                 st.success("Periode wurde gespeichert!")

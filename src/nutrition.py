@@ -34,8 +34,8 @@ def delete_nutrition_entry(entry_ids, selected_day):
 
     entry_id = int(entry_ids[click.row])
     execute_query(
-        "DELETE FROM nutrition WHERE id = ? AND date = ?",
-        (entry_id, str(selected_day))
+        "DELETE FROM nutrition WHERE id = :id AND date = :date",
+        {"id": entry_id, "date": selected_day}
     )
 
 
@@ -112,17 +112,18 @@ def nutrition_page():
                 INSERT INTO nutrition
                 (date, meal, food, quantity, calories,
                 protein, carbs, fat)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            """, (
-                str(selected_date),
-                None,
-                food,
-                amount,
-                calories,
-                protein,
-                0,
-                0
-            ))
+                VALUES (:date, :meal, :food, :quantity, :calories,
+                        :protein, :carbs, :fat)
+            """, {
+                "date": selected_date,
+                "meal": None,
+                "food": food,
+                "quantity": amount,
+                "calories": calories,
+                "protein": protein,
+                "carbs": 0,
+                "fat": 0,
+            })
             st.success(
                 f"{food} hinzugefügt! "
                 f"Protein: {protein} g"
@@ -139,8 +140,8 @@ def nutrition_page():
     )
 
     df = fetch_data(
-        "SELECT * FROM nutrition WHERE date = ? ORDER BY id",
-        (str(selected_day),)
+        "SELECT * FROM nutrition WHERE date = :date ORDER BY id",
+        {"date": selected_day}
     )
 
     if not df.empty:
@@ -231,10 +232,17 @@ def nutrition_page():
             execute_query(
                 """
                 UPDATE nutrition
-                SET quantity = ?, calories = ?, protein = ?
-                WHERE id = ? AND date = ?
+                SET quantity = :quantity, calories = :calories,
+                    protein = :protein
+                WHERE id = :id AND date = :date
                 """,
-                (quantity, calories, protein, entry_id, str(selected_day))
+                {
+                    "quantity": quantity,
+                    "calories": calories,
+                    "protein": protein,
+                    "id": entry_id,
+                    "date": selected_day,
+                }
             )
 
         if updates:

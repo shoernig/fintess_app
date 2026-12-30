@@ -9,8 +9,8 @@ def delete_activity(entry_ids):
 
     activity_id = int(entry_ids[click.row])
     execute_query(
-        "DELETE FROM hobbies WHERE id = ?",
-        (activity_id,)
+        "DELETE FROM hobbies WHERE id = :id",
+        {"id": activity_id}
     )
 
 def hobbys():
@@ -41,8 +41,13 @@ def hobbys():
             execute_query("""
                 INSERT INTO hobbies
                 (date, hobby, duration, notes)
-                VALUES (?, ?, ?, ?)
-            """, (selected_date, hobby, duration, notes))
+                VALUES (:date, :hobby, :duration, :notes)
+            """, {
+                "date": selected_date,
+                "hobby": hobby,
+                "duration": duration,
+                "notes": notes,
+            })
 
             st.success("Aktivität erfolgreich gespeichert!")
 

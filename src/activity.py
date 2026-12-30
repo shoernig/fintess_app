@@ -12,8 +12,8 @@ def delete_activity(entry_ids):
 
     activity_id = int(entry_ids[click.row])
     execute_query(
-        "DELETE FROM activities WHERE id = ?",
-        (activity_id,)
+        "DELETE FROM activities WHERE id = :id",
+        {"id": activity_id}
     )
 
 
@@ -73,15 +73,16 @@ def activity_page():
                 INSERT INTO activities
                 (date, sport, duration, distance,
                 calories_burned, notes)
-                VALUES (?, ?, ?, ?, ?, ?)
-            """, (
-                str(selected_date),
-                sport,
-                duration,
-                0,
-                calories,
-                notes
-            ))
+                VALUES (:date, :sport, :duration, :distance,
+                        :calories_burned, :notes)
+            """, {
+                "date": selected_date,
+                "sport": sport,
+                "duration": duration,
+                "distance": 0,
+                "calories_burned": calories,
+                "notes": notes,
+            })
 
             st.success(
                 f"Aktivität gespeichert! Geschätzter Verbrauch: {calories} kcal"

@@ -58,65 +58,60 @@ def dashboard_page():
     today = date.today()
 
     nutrition = fetch_data(
-        "SELECT * FROM nutrition WHERE date = ?",
-        (str(today),)
+        "SELECT * FROM nutrition WHERE date = :date",
+        {"date": today}
     )
 
     calories = nutrition["calories"].sum() if not nutrition.empty else 0
     protein = nutrition["protein"].sum() if not nutrition.empty else 0
 
-    execute_cycle_table = fetch_data(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'periods'"
-    )
-
     cycle_phase = "Nicht verfügbar"
     cycle_help = "Noch keine Periode eingetragen."
 
-    if not execute_cycle_table.empty:
-        periods = fetch_data("""
-            SELECT start_date, end_date
-            FROM periods
-            ORDER BY start_date DESC
-            LIMIT 1
-        """)
+    periods = fetch_data("""
+        SELECT start_date, end_date
+        FROM periods
+        ORDER BY start_date DESC
+        LIMIT 1
+    """)
 
-        settings = fetch_data(
-            "SELECT key, value FROM cycle_settings"
+    settings = fetch_data(
+        "SELECT key, value FROM cycle_settings"
+    )
+    saved_settings = (
+        dict(zip(settings["key"], settings["value"]))
+        if not settings.empty
+        else {}
+    )
+
+    if not periods.empty:
+        last_period_start = date.fromisoformat(
+            str(periods.iloc[0]["start_date"])[:10]
         )
-        saved_settings = (
-            dict(zip(settings["key"], settings["value"]))
-            if not settings.empty
-            else {}
-        )
 
-        if not periods.empty:
-            last_period_start = date.fromisoformat(
-                str(periods.iloc[0]["start_date"])[:10]
-            )
+        if today >= last_period_start:
+            cycle_length = int(saved_settings.get("cycle_length", 28))
+            period_duration = int(saved_settings.get("period_duration", 5))
+            cycle_day = (
+                (today - last_period_start).days % cycle_length
+            ) + 1
 
-            if today >= last_period_start:
-                cycle_length = int(saved_settings.get("cycle_length", 28))
-                period_duration = int(saved_settings.get("period_duration", 5))
-                cycle_day = (
-                    (today - last_period_start).days % cycle_length
-                ) + 1
+            ovulation_day = cycle_length - 13
+            fertile_start = ovulation_day - 5
+            fertile_end = ovulation_day + 1
 
-                ovulation_day = cycle_length - 13
-                fertile_start = ovulation_day - 5
-                fertile_end = ovulation_day + 1
+            if cycle_day <= period_duration:
+                cycle_phase = "Menstruation"
+            elif cycle_day == ovulation_day:
+                cycle_phase = "Eisprung"
+            elif fertile_start <= cycle_day <= fertile_end:
+                cycle_phase = "Fruchtbare Tage"
+            elif cycle_day < fertile_start:
+                cycle_phase = "Follikelphase"
+            else:
+                cycle_phase = "Lutealphase"
 
-                if cycle_day <= period_duration:
-                    cycle_phase = "Menstruation"
-                elif cycle_day == ovulation_day:
-                    cycle_phase = "Eisprung"
-                elif fertile_start <= cycle_day <= fertile_end:
-                    cycle_phase = "Fruchtbare Tage"
-                elif cycle_day < fertile_start:
-                    cycle_phase = "Follikelphase"
-                else:
-                    cycle_phase = "Lutealphase"
-
-                cycle_help = f"Zyklustag {cycle_day} von {cycle_length}"
+            cycle_help = f"Zyklustag {cycle_day} von {cycle_length}"
 
     st.subheader("Heute")
 
@@ -140,7 +135,8 @@ def dashboard_page():
     ]
 
     year_data = fetch_data(
-        "SELECT DISTINCT substr(date, 1, 4) AS year FROM activities"
+        "SELECT DISTINCT EXTRACT(YEAR FROM date)::INTEGER AS year "
+        "FROM activities"
     )
     years = {today.year, today.year + 1}
     years.update(int(year) for year in year_data["year"].dropna())
@@ -170,49 +166,48 @@ def dashboard_page():
         calendar.monthrange(selected_year, selected_month)[1]
     )
     period_days = set()
-    if not execute_cycle_table.empty:
-        logged_periods = fetch_data(
-            """
-            SELECT start_date, COALESCE(end_date, start_date) AS end_date
-            FROM periods
-            WHERE start_date <= ?
-              AND COALESCE(end_date, start_date) >= ?
-            ORDER BY start_date
-            """,
-            (str(end_date), str(start_date))
+    logged_periods = fetch_data(
+        """
+        SELECT start_date, COALESCE(end_date, start_date) AS end_date
+        FROM periods
+        WHERE start_date <= :end_date
+          AND COALESCE(end_date, start_date) >= :start_date
+        ORDER BY start_date
+        """,
+        {"end_date": end_date, "start_date": start_date}
+    )
+    for _, period in logged_periods.iterrows():
+        period_start = max(
+            date.fromisoformat(str(period["start_date"])[:10]),
+            start_date
         )
-        for _, period in logged_periods.iterrows():
-            period_start = max(
-                date.fromisoformat(str(period["start_date"])[:10]),
-                start_date
-            )
-            period_end = min(
-                date.fromisoformat(str(period["end_date"])[:10]),
-                end_date
-            )
-            period_days.update(
-                period_start + timedelta(days=offset)
-                for offset in range((period_end - period_start).days + 1)
-            )
+        period_end = min(
+            date.fromisoformat(str(period["end_date"])[:10]),
+            end_date
+        )
+        period_days.update(
+            period_start + timedelta(days=offset)
+            for offset in range((period_end - period_start).days + 1)
+        )
 
     month_sports = fetch_data(
         """
         SELECT date, sport
         FROM activities
-        WHERE date BETWEEN ? AND ?
+        WHERE date BETWEEN :start_date AND :end_date
         ORDER BY date, id
         """,
-        (str(start_date), str(end_date))
+        {"start_date": start_date, "end_date": end_date}
     )
 
     month_hobbies = fetch_data(
         """
         SELECT date, hobby
         FROM hobbies
-        WHERE date BETWEEN ? AND ?
+        WHERE date BETWEEN :start_date AND :end_date
         ORDER BY date, id
         """,
-        (str(start_date), str(end_date))
+        {"start_date": start_date, "end_date": end_date}
     )
 
     activities_by_day = {}

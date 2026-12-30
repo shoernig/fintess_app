@@ -1,7 +1,7 @@
 # My Fitness Tracker
 
 The app stores nutrition, activity, hobby, and cycle data in Supabase
-PostgreSQL. Access is restricted to the verified Google account listed in
+PostgreSQL. Access is restricted to verified Google accounts listed in
 Streamlit Secrets.
 
 ## Configure Supabase and sign-in
@@ -21,14 +21,15 @@ if you need more detail.
    `http://localhost:8501/oauth2callback`.
 3. Copy `.streamlit/secrets.toml.example` to `.streamlit/secrets.toml` for local
    development. Fill in the Supabase URL, Google client credentials, a long
-   random `cookie_secret`, and the one verified Google email allowed to use the
-   app.
+   random `cookie_secret`, and the verified Google email addresses allowed to
+   use the app.
 4. In Streamlit Community Cloud, add the same TOML settings under the app's
    **Settings → Secrets**. Set `redirect_uri` to the deployed app URL there.
 5. Install dependencies with `pip install -r requirements.txt`.
 
 The app intentionally stops before opening the database if sign-in settings
-are missing or the signed-in email is not the allowlisted, verified account.
+are missing or the signed-in email is not in the allowlist of verified
+accounts.
 The Supabase connection and OAuth credentials are server-side secrets; never
 commit `.streamlit/secrets.toml` or put credentials in application code. Row
 level security is enabled on the app tables without public access policies, so

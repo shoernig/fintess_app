@@ -11,10 +11,27 @@ REQUIRED_AUTH_SETTINGS = (
 )
 
 
-def require_single_user_access() -> None:
+def _normalize_allowed_emails(value: object) -> set[str] | None:
+    if isinstance(value, str):
+        emails = [value]
+    elif isinstance(value, list):
+        emails = value
+    else:
+        return None
+
+    if not emails or any(
+        not isinstance(email, str) or not email.strip()
+        for email in emails
+    ):
+        return None
+
+    return {email.strip().casefold() for email in emails}
+
+
+def require_authorized_access() -> None:
     try:
         auth_settings = st.secrets["auth"]
-        allowed_email = st.secrets["authorization"]["allowed_email"].strip()
+        authorization_settings = st.secrets["authorization"]
     except (KeyError, StreamlitSecretNotFoundError):
         st.error(
             "Die Anmeldung ist noch nicht konfiguriert. "
@@ -23,22 +40,27 @@ def require_single_user_access() -> None:
         )
         st.stop()
 
+    raw_allowed_emails = authorization_settings.get("allowed_emails")
+    if raw_allowed_emails is None:
+        raw_allowed_emails = authorization_settings.get("allowed_email")
+    allowed_emails = _normalize_allowed_emails(raw_allowed_emails)
+
     missing_settings = [
         setting
         for setting in REQUIRED_AUTH_SETTINGS
         if not auth_settings.get(setting)
     ]
-    if missing_settings or not allowed_email:
+    if missing_settings or allowed_emails is None:
         st.error(
             "Bitte vervollständige die OIDC-Einstellungen und die "
-            "freigegebene E-Mail-Adresse in Streamlit Secrets.",
+            "Liste der freigegebenen E-Mail-Adressen in Streamlit Secrets.",
             title="Konfiguration erforderlich",
         )
         st.stop()
 
     if not st.user.is_logged_in:
         st.title("Persönlicher Fitness-Tracker")
-        st.write("Melde dich mit deinem freigegebenen Google-Konto an.")
+        st.write("Melde dich mit einem freigegebenen Google-Konto an.")
         if st.button("Mit Google anmelden", type="primary"):
             st.login()
         st.stop()
@@ -46,9 +68,9 @@ def require_single_user_access() -> None:
     user_email = st.user.get("email")
     email_verified = st.user.get("email_verified")
     if (
-        not user_email
+        not isinstance(user_email, str)
         or email_verified is not True
-        or user_email.casefold() != allowed_email.casefold()
+        or user_email.casefold() not in allowed_emails
     ):
         st.error(
             "Dieses Google-Konto ist für den persönlichen Fitness-Tracker "

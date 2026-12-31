@@ -7,6 +7,18 @@ from datetime import date, timedelta
 from src.database import execute_query, fetch_data
 
 
+def delete_period_entry(entry_ids):
+    click = st.session_state.get("period_delete_action")
+    if click is None:
+        return
+
+    period_id = int(entry_ids[click.row])
+    execute_query(
+        "DELETE FROM periods WHERE id = :id",
+        {"id": period_id}
+    )
+
+
 def female_stuff():
 
     st.title("👩🏽 Female Page")
@@ -342,27 +354,37 @@ def female_stuff():
 
     st.subheader("📖 Deine bisherigen Perioden")
 
-    for _, period in periods.iterrows():
-
-        p_start = date.fromisoformat(
-            str(period["start_date"])[:10]
+    periods_table = periods[["id", "start_date", "end_date"]].copy()
+    periods_table["start_date"] = periods_table["start_date"].map(
+        lambda value: date.fromisoformat(str(value)[:10]).strftime("%d.%m.%Y")
+    )
+    periods_table["end_date"] = periods_table["end_date"].map(
+        lambda value: (
+            date.fromisoformat(str(value)[:10]).strftime("%d.%m.%Y")
+            if pd.notna(value)
+            else "Nicht angegeben"
         )
+    )
+    periods_table["delete"] = ":material/delete:"
 
-        if pd.notna(period["end_date"]):
-
-            p_end = date.fromisoformat(
-                str(period["end_date"])[:10]
-            )
-
-            end_text = p_end.strftime("%d.%m.%Y")
-
-        else:
-
-            end_text = "Nicht angegeben"
-
-        st.write(
-            f"🩸 {p_start.strftime('%d.%m.%Y')} – {end_text}"
-        )
+    st.dataframe(
+        periods_table,
+        hide_index=True,
+        column_config={
+            "id": None,
+            "start_date": st.column_config.TextColumn("Beginn"),
+            "end_date": st.column_config.TextColumn("Ende"),
+            "delete": st.column_config.ButtonColumn(
+                "Löschen",
+                help="Diese Periodenaufzeichnung löschen",
+                type="tertiary",
+                on_click=delete_period_entry,
+                args=(tuple(periods["id"].astype(int)),),
+                key="period_delete_action",
+            ),
+        },
+        alt="Eingetragene Perioden mit Start- und Enddatum",
+    )
 
     # --------------------------------------------------
     # HINWEIS

@@ -3,7 +3,10 @@ import colorsys
 import hashlib
 from datetime import date, timedelta
 
+import matplotlib.pyplot as plt
+import pandas as pd
 import streamlit as st
+from matplotlib.colors import LinearSegmentedColormap
 
 from src.activity_feedback import (
     feedback_icon_svg,
@@ -29,6 +32,15 @@ ACTIVITY_COLORS = {
     "Klavier": "#0288D1",
     "Malen": "#C2185B",
 }
+
+MOOD_SCORE_BY_VALUE = {"worse": 1, "neutral": 3, "better": 5}
+CYCLE_PHASE_ORDER = [
+    "Menstruation",
+    "Follikelphase",
+    "Fruchtbare Tage",
+    "Eisprung",
+    "Lutealphase",
+]
 
 
 def activity_color(sport):
@@ -62,6 +74,67 @@ def activity_icon(activity_type, activity_name):
     return "interests"
 
 
+def cycle_phase_for_day(cycle_day, cycle_length, period_duration):
+    if cycle_day <= period_duration:
+        return "Menstruation"
+
+    ovulation_day = cycle_length - 13
+    fertile_start = ovulation_day - 5
+    fertile_end = ovulation_day + 1
+
+    if cycle_day == ovulation_day:
+        return "Eisprung"
+    if fertile_start <= cycle_day <= fertile_end:
+        return "Fruchtbare Tage"
+    if cycle_day < fertile_start:
+        return "Follikelphase"
+    return "Lutealphase"
+
+
+def build_mood_heatmap_data(
+    mood_entries,
+    cycle_starts,
+    cycle_length,
+    period_duration,
+):
+    entries = []
+    for _, entry in mood_entries.iterrows():
+        entry_date = date.fromisoformat(str(entry["date"])[:10])
+        cycle_start = next(
+            (start for start in cycle_starts if start <= entry_date),
+            None,
+        )
+        if cycle_start is None:
+            continue
+
+        cycle_day = ((entry_date - cycle_start).days % cycle_length) + 1
+        entries.append(
+            {
+                "Zyklusphase": cycle_phase_for_day(
+                    cycle_day,
+                    cycle_length,
+                    period_duration,
+                ),
+                "Aktivität": str(entry["activity"]),
+                "Mood": MOOD_SCORE_BY_VALUE[str(entry["mood_after"])],
+            }
+        )
+
+    if not entries:
+        return pd.DataFrame()
+
+    heatmap_data = pd.DataFrame(entries).pivot_table(
+        index="Zyklusphase",
+        columns="Aktivität",
+        values="Mood",
+        aggfunc="mean",
+    )
+    phase_order = [
+        phase for phase in CYCLE_PHASE_ORDER if phase in heatmap_data.index
+    ]
+    return heatmap_data.reindex(phase_order)
+
+
 def dashboard_page():
 
     st.title("📊 Fitness Dashboard")
@@ -83,7 +156,6 @@ def dashboard_page():
         SELECT start_date, end_date
         FROM periods
         ORDER BY start_date DESC
-        LIMIT 1
     """)
 
     settings = fetch_data(
@@ -94,6 +166,8 @@ def dashboard_page():
         if not settings.empty
         else {}
     )
+    cycle_length = int(saved_settings.get("cycle_length", 28))
+    period_duration = int(saved_settings.get("period_duration", 5))
 
     if not periods.empty:
         last_period_start = date.fromisoformat(
@@ -101,26 +175,15 @@ def dashboard_page():
         )
 
         if today >= last_period_start:
-            cycle_length = int(saved_settings.get("cycle_length", 28))
-            period_duration = int(saved_settings.get("period_duration", 5))
             cycle_day = (
                 (today - last_period_start).days % cycle_length
             ) + 1
 
-            ovulation_day = cycle_length - 13
-            fertile_start = ovulation_day - 5
-            fertile_end = ovulation_day + 1
-
-            if cycle_day <= period_duration:
-                cycle_phase = "Menstruation"
-            elif cycle_day == ovulation_day:
-                cycle_phase = "Eisprung"
-            elif fertile_start <= cycle_day <= fertile_end:
-                cycle_phase = "Fruchtbare Tage"
-            elif cycle_day < fertile_start:
-                cycle_phase = "Follikelphase"
-            else:
-                cycle_phase = "Lutealphase"
+            cycle_phase = cycle_phase_for_day(
+                cycle_day,
+                cycle_length,
+                period_duration,
+            )
 
             cycle_help = f"Zyklustag {cycle_day} von {cycle_length}"
 
@@ -302,3 +365,88 @@ def dashboard_page():
             ":small[🩸]" if day in period_days else ""
         ),
     )
+
+    mood_entries = fetch_data(
+        """
+        SELECT date, sport AS activity, mood_after
+        FROM activities
+        WHERE mood_after IN ('worse', 'neutral', 'better')
+        UNION ALL
+        SELECT date, hobby AS activity, mood_after
+        FROM hobbies
+        WHERE mood_after IN ('worse', 'neutral', 'better')
+        """
+    )
+
+    st.subheader("Mood nach Zyklusphase und Aktivität")
+
+    if mood_entries.empty or periods.empty:
+        st.info("Für die Heatmap fehlen Mood- oder Zyklusdaten.")
+    else:
+        cycle_starts = [
+            date.fromisoformat(str(start_date)[:10])
+            for start_date in periods["start_date"]
+        ]
+        heatmap_data = build_mood_heatmap_data(
+            mood_entries,
+            cycle_starts,
+            cycle_length,
+            period_duration,
+        )
+
+        if heatmap_data.empty:
+            st.info("Für die Heatmap fehlen Mood-Einträge mit Zykluszuordnung.")
+        else:
+            fig, ax = plt.subplots(figsize=(9, 5))
+            mood_cmap = LinearSegmentedColormap.from_list(
+                "mood",
+                ["#E57373", "#BDBDBD", "#66BB6A"],
+            )
+            image = ax.imshow(
+                heatmap_data,
+                cmap=mood_cmap,
+                vmin=1,
+                vmax=5,
+                aspect="auto",
+            )
+
+            ax.set_xticks(range(len(heatmap_data.columns)))
+            ax.set_xticklabels(
+                heatmap_data.columns,
+                rotation=45,
+                ha="right",
+            )
+            ax.set_yticks(range(len(heatmap_data.index)))
+            ax.set_yticklabels(heatmap_data.index)
+
+            for row in range(len(heatmap_data.index)):
+                for column in range(len(heatmap_data.columns)):
+                    value = heatmap_data.iloc[row, column]
+                    if pd.notna(value):
+                        ax.text(
+                            column,
+                            row,
+                            f"{value:.1f}",
+                            ha="center",
+                            va="center",
+                            color="#111111",
+                        )
+
+            ax.set_title("Mood nach Zyklusphase und Aktivität")
+            ax.set_xlabel("Aktivität")
+            ax.set_ylabel("Zyklusphase")
+            colorbar = fig.colorbar(image, ax=ax, ticks=[1, 3, 5])
+            colorbar.set_label("Mood")
+            colorbar.ax.set_yticklabels(
+                ["Schlechter", "Neutral", "Besser"]
+            )
+            fig.tight_layout()
+            st.caption("Mood-Skala: schlechter = 1, neutral = 3, besser = 5.")
+            st.pyplot(
+                fig,
+                alt=(
+                    "Durchschnittlicher Mood nach Zyklusphase und "
+                    "Aktivität; schlechter rot, neutral grau, besser grün."
+                ),
+            )
+            plt.close(fig)

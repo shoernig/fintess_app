@@ -1,3 +1,4 @@
 streamlit[auth,sql]
 pandas
+matplotlib
 psycopg[binary]

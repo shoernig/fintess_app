@@ -1,9 +1,13 @@
 import streamlit as st
 import pandas as pd
-import calendar
-
 from datetime import date, timedelta
 
+from src.calendar_view import (
+    calendar_day_key,
+    month_calendar_days,
+    render_calendar_controls,
+    render_month_calendar,
+)
 from src.database import execute_query, fetch_data
 
 
@@ -347,118 +351,59 @@ def female_stuff():
 
     st.subheader("📅 Zyklus-Kalender")
 
-    col1, col2 = st.columns(2)
-
-    with col1:
-
-        year = st.selectbox(
-            "Jahr",
-            range(today.year - 1, today.year + 3),
-            index=1
-        )
-
-    with col2:
-
-        month = st.selectbox(
-            "Monat",
-            range(1, 13),
-            index=today.month - 1,
-            format_func=lambda m: calendar.month_name[m]
-        )
-
-    st.markdown("""
-    <style>
-    .cycle-day {
-        min-height: 55px;
-        padding: 8px 2px;
-        border-radius: 9px;
-        text-align: center;
-        margin: 2px;
-        font-size: 14px;
-        border: 1px solid rgba(128,128,128,0.2);
-    }
-
-    .period {
-        background-color: #f7b6c2;
-        color: #651b2b;
-    }
-
-    .fertile {
-        background-color: #c9e8d0;
-        color: #174b2b;
-    }
-
-    .ovulation {
-        background-color: #a9d8bd;
-        color: #123d26;
-        border: 2px solid #28734b;
-        font-weight: bold;
-    }
-
-    .today {
-        outline: 2px solid #4385e8;
-        font-weight: bold;
-    }
-
-    .outside {
-        opacity: 0.3;
-    }
-    </style>
-    """, unsafe_allow_html=True)
-
-    st.markdown(
-        f"### {calendar.month_name[month]} {year}"
+    year, month = render_calendar_controls(
+        range(today.year - 1, today.year + 3),
+        today.year,
+        today.month,
+        "period_calendar",
     )
 
-    # Wochentage
-    weekday_grid = st.grid(
-        7,
-        min_column_width=36,
-        gap="xxsmall"
-    )
-    for day_name in ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]:
-        weekday_grid.markdown(f"**{day_name}**")
-
-    # Kalender erstellen
-    cal = calendar.Calendar(firstweekday=0)
-
-    weeks = cal.monthdatescalendar(year, month)
-
-    for week in weeks:
-
-        day_grid = st.grid(
-            7,
-            min_column_width=36,
-            gap="xxsmall"
+    period_calendar_days = month_calendar_days(year, month)
+    period_calendar_styles = []
+    for day in period_calendar_days:
+        selector = (
+            ".st-key-"
+            f"{calendar_day_key('period_calendar_day', day)}"
         )
-        for day in week:
-            with day_grid.cell():
-                css_class = "cycle-day"
+        declarations = []
+        day_text_color = None
 
-                if day.month != month:
-                    css_class += " outside"
+        cycle_day_number = (
+            (day - last_period_start).days % int(cycle_length)
+        )
+        if cycle_day_number < int(period_duration):
+            declarations.append("background-color: #f7b6c2")
+            day_text_color = "#651b2b"
 
-                cycle_day_number = (
-                    (day - last_period_start).days
-                    % int(cycle_length)
-                )
+        if fertile_start <= day <= fertile_end:
+            declarations.append("background-color: #c9e8d0")
+            day_text_color = "#174b2b"
 
-                if cycle_day_number < int(period_duration):
-                    css_class += " period"
+        if day == ovulation:
+            declarations.extend(
+                ("background-color: #a9d8bd", "border: 2px solid #28734b")
+            )
+            day_text_color = "#123d26"
 
-                if fertile_start <= day <= fertile_end:
-                    css_class += " fertile"
+        if day.month != month:
+            declarations.append("opacity: 0.3")
 
-                if day == ovulation:
-                    css_class += " ovulation"
+        if day == today:
+            declarations.append("outline: 2px solid #4385e8")
 
-                if day == today:
-                    css_class += " today"
+        if declarations:
+            period_calendar_styles.append(
+                f"{selector} {{ {'; '.join(declarations)}; }}"
+            )
+        if day_text_color is not None:
+            period_calendar_styles.append(
+                f"{selector} p {{ color: {day_text_color} !important; }}"
+            )
 
-                st.markdown(
-                    f'<div class="{css_class}">{day.day}</div>',
-                    unsafe_allow_html=True
-                )
+    if period_calendar_styles:
+        st.html(f"<style>{''.join(period_calendar_styles)}</style>")
+
+    render_month_calendar(year, month, "period_calendar_day")
 
     # Legende
     st.markdown("""

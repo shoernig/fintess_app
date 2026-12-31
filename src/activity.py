@@ -6,7 +6,10 @@ from src.calories import SPORTS, estimate_activity_calories
 from src.activity_feedback import (
     FEEDBACK_INPUT_LABEL_BY_VALUE,
     FEEDBACK_LABEL_TO_VALUE,
+    MOOD_INPUT_LABEL_BY_VALUE,
+    MOOD_LABEL_TO_VALUE,
     feedback_label,
+    mood_label,
     render_feedback_editor,
     render_feedback_legend,
 )
@@ -73,6 +76,16 @@ def activity_page():
             width="stretch",
             wrap=True,
         )
+        mood_after_choice = st.segmented_control(
+            "Stimmung danach",
+            options=list(MOOD_LABEL_TO_VALUE),
+            format_func=MOOD_INPUT_LABEL_BY_VALUE.__getitem__,
+            default="Keine Angabe",
+            required=True,
+            key="activity_mood_after",
+            width="stretch",
+            wrap=True,
+        )
 
         submitted = st.form_submit_button(
             "Kalorienverbrauch berechnen & speichern"
@@ -81,8 +94,9 @@ def activity_page():
         if submitted:
 
             feedback = FEEDBACK_LABEL_TO_VALUE.get(feedback_choice)
-            if feedback is None:
-                st.error("Bitte wähle eine Feedback-Option aus.")
+            mood_after = MOOD_LABEL_TO_VALUE.get(mood_after_choice)
+            if feedback is None or mood_after is None:
+                st.error("Bitte wähle Feedback und Stimmung danach aus.")
                 st.stop()
 
             calories = estimate_activity_calories(
@@ -95,9 +109,9 @@ def activity_page():
             execute_query("""
                 INSERT INTO activities
                 (date, sport, duration, distance,
-                calories_burned, notes, feedback)
+                calories_burned, notes, feedback, mood_after)
                 VALUES (:date, :sport, :duration, :distance,
-                        :calories_burned, :notes, :feedback)
+                        :calories_burned, :notes, :feedback, :mood_after)
             """, {
                 "date": selected_date,
                 "sport": sport,
@@ -106,6 +120,7 @@ def activity_page():
                 "calories_burned": calories,
                 "notes": notes,
                 "feedback": feedback,
+                "mood_after": mood_after,
             })
 
             st.success(
@@ -130,6 +145,7 @@ def activity_page():
 
         table_df = df.copy()
         table_df["feedback"] = table_df["feedback"].map(feedback_label)
+        table_df["mood_after"] = table_df["mood_after"].map(mood_label)
         table_df["delete"] = ":material/delete:"
 
         st.dataframe(

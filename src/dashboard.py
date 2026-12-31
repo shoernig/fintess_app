@@ -8,7 +8,13 @@ import streamlit as st
 from src.activity_feedback import (
     feedback_icon_svg,
     feedback_label,
+    mood_marker,
     render_feedback_legend,
+)
+from src.calendar_view import (
+    month_calendar_days,
+    render_calendar_controls,
+    render_month_calendar,
 )
 from src.database import fetch_data
 
@@ -120,9 +126,9 @@ def dashboard_page():
 
     st.subheader("Heute")
 
-    col1, col2, col3 = st.columns(3)
+    col2, col3 = st.columns(2)
 
-    col1.metric("Kalorienaufnahme", f"{calories:.0f} kcal")
+    #col1.metric("Kalorienaufnahme", f"{calories:.0f} kcal")
     col2.metric("Protein", f"{protein:.1f} g")
     col3.metric(
         "Aktuelle Zyklusphase",
@@ -135,11 +141,6 @@ def dashboard_page():
     st.subheader("Aktivitäten im Kalender")
     render_feedback_legend()
 
-    months = [
-        "Januar", "Februar", "März", "April", "Mai", "Juni",
-        "Juli", "August", "September", "Oktober", "November", "Dezember"
-    ]
-
     year_data = fetch_data(
         "SELECT DISTINCT EXTRACT(YEAR FROM date)::INTEGER AS year "
         "FROM activities"
@@ -148,22 +149,12 @@ def dashboard_page():
     years.update(int(year) for year in year_data["year"].dropna())
     year_options = sorted(years)
 
-    year_col, month_col = st.columns(2)
-    with year_col:
-        selected_year = st.selectbox(
-            "Jahr",
-            year_options,
-            index=year_options.index(today.year),
-            key="dashboard_activity_year"
-        )
-    with month_col:
-        selected_month = st.selectbox(
-            "Monat",
-            range(1, 13),
-            index=today.month - 1,
-            format_func=lambda month: months[month - 1],
-            key="dashboard_activity_month"
-        )
+    selected_year, selected_month = render_calendar_controls(
+        year_options,
+        today.year,
+        today.month,
+        "dashboard_activity",
+    )
 
     start_date = date(selected_year, selected_month, 1)
     end_date = date(
@@ -171,6 +162,9 @@ def dashboard_page():
         selected_month,
         calendar.monthrange(selected_year, selected_month)[1]
     )
+    visible_days = month_calendar_days(selected_year, selected_month)
+    calendar_start = visible_days[0]
+    calendar_end = visible_days[-1]
     period_days = set()
     logged_periods = fetch_data(
         """
@@ -180,16 +174,16 @@ def dashboard_page():
           AND COALESCE(end_date, start_date) >= :start_date
         ORDER BY start_date
         """,
-        {"end_date": end_date, "start_date": start_date}
+        {"end_date": calendar_end, "start_date": calendar_start}
     )
     for _, period in logged_periods.iterrows():
         period_start = max(
             date.fromisoformat(str(period["start_date"])[:10]),
-            start_date
+            calendar_start
         )
         period_end = min(
             date.fromisoformat(str(period["end_date"])[:10]),
-            end_date
+            calendar_end
         )
         period_days.update(
             period_start + timedelta(days=offset)
@@ -198,7 +192,7 @@ def dashboard_page():
 
     month_sports = fetch_data(
         """
-        SELECT date, sport, feedback
+        SELECT date, sport, feedback, mood_after
         FROM activities
         WHERE date BETWEEN :start_date AND :end_date
         ORDER BY date, id
@@ -208,7 +202,7 @@ def dashboard_page():
 
     month_hobbies = fetch_data(
         """
-        SELECT date, hobby, feedback
+        SELECT date, hobby, feedback, mood_after
         FROM hobbies
         WHERE date BETWEEN :start_date AND :end_date
         ORDER BY date, id
@@ -220,31 +214,29 @@ def dashboard_page():
     for _, activity in month_sports.iterrows():
         activity_date = date.fromisoformat(str(activity["date"])[:10])
         activities_by_day.setdefault(activity_date, []).append(
-            (str(activity["sport"]), "sport", activity["feedback"])
+            (
+                str(activity["sport"]),
+                "sport",
+                activity["feedback"],
+                activity["mood_after"],
+            )
         )
 
     for _, activity in month_hobbies.iterrows():
         activity_date = date.fromisoformat(str(activity["date"])[:10])
         activities_by_day.setdefault(activity_date, []).append(
-            (str(activity["hobby"]), "hobby", activity["feedback"])
+            (
+                str(activity["hobby"]),
+                "hobby",
+                activity["feedback"],
+                activity["mood_after"],
+            )
         )
 
     activity_styles = []
-    calendar_weeks = calendar.Calendar(firstweekday=0).monthdatescalendar(
-        selected_year,
-        selected_month
-    )
-    calendar_day_styles = []
-    for week in calendar_weeks:
-        for day in week:
-            day_key = f"calendar_day_{day.isoformat()}"
-            calendar_day_styles.append(
-                f".st-key-{day_key}[data-testid='stVerticalBlock'] "
-                "{ padding: 2px 4px !important; }"
-            )
 
     for activity_date, activities in activities_by_day.items():
-        for index, (activity_name, _, _) in enumerate(activities):
+        for index, (activity_name, _, _, _) in enumerate(activities):
             activity_key = f"calendar_activity_{activity_date.isoformat()}_{index}"
             color = activity_color(activity_name)
             background_color = activity_background_color(activity_name)
@@ -259,60 +251,54 @@ def dashboard_page():
                 "overflow-wrap: anywhere; }"
             )
 
-    if activity_styles or calendar_day_styles:
+    if activity_styles:
         st.html(
-            f"<style>{''.join(activity_styles + calendar_day_styles)}</style>"
+            f"<style>{''.join(activity_styles)}</style>"
         )
 
     if month_sports.empty and month_hobbies.empty:
         st.info("Für diesen Monat sind noch keine Aktivitäten eingetragen.")
 
-    st.markdown(f"### {months[selected_month - 1]} {selected_year}")
-
-    weekday_grid = st.grid(
-        7,
-        min_column_width=36,
-        gap="xxsmall"
-    )
-    for weekday in ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]:
-        weekday_grid.markdown(f"**{weekday}**")
-
-    for week in calendar_weeks:
-        day_grid = st.grid(
-            7,
-            min_column_width=36,
-            gap="xxsmall"
-        )
-        for day in week:
-            with day_grid.cell():
-                with st.container(
-                    key=f"calendar_day_{day.isoformat()}",
-                    border=True
-                ):
-                    if day.month == selected_month:
-                        day_label = f"**{day.day}**"
-                        if day in period_days:
-                            day_label += " :small[🩸]"
-                        st.markdown(day_label)
-                        for index, (
-                            activity_name,
-                            activity_type,
-                            feedback,
-                        ) in enumerate(
-                            activities_by_day.get(day, [])
-                        ):
-                            activity_key = (
-                                f"calendar_activity_{day.isoformat()}_{index}"
+    def render_dashboard_day(day: date, is_selected_month: bool) -> None:
+        if not is_selected_month:
+            return
+        for index, (
+            activity_name,
+            activity_type,
+            feedback,
+            mood_after,
+        ) in enumerate(activities_by_day.get(day, [])):
+            activity_key = (
+                f"calendar_activity_{day.isoformat()}_{index}"
+            )
+            with st.container(key=activity_key):
+                st.markdown(
+                    f":material/{activity_icon(activity_type, activity_name)}:  \n"
+                    f"{activity_name}"
+                )
+                marker_svg = feedback_icon_svg(feedback)
+                mood_icon = mood_marker(mood_after)
+                if marker_svg or mood_icon:
+                    with st.container(
+                        horizontal=True,
+                        gap="xxsmall",
+                        vertical_alignment="center",
+                    ):
+                        if marker_svg:
+                            st.image(
+                                marker_svg,
+                                width=16,
+                                alt=feedback_label(feedback),
                             )
-                            with st.container(key=activity_key):
-                                st.markdown(
-                                    f":material/{activity_icon(activity_type, activity_name)}:  \n"
-                                    f"{activity_name}"
-                                )
-                                marker_svg = feedback_icon_svg(feedback)
-                                if marker_svg:
-                                    st.image(
-                                        marker_svg,
-                                        width=16,
-                                        alt=feedback_label(feedback),
-                                    )
+                        if mood_icon:
+                            st.markdown(mood_icon)
+
+    render_month_calendar(
+        selected_year,
+        selected_month,
+        "calendar_day",
+        day_content=render_dashboard_day,
+        day_label_suffix=lambda day: (
+            ":small[🩸]" if day in period_days else ""
+        ),
+    )

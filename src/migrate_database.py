@@ -19,7 +19,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_SOURCE = PROJECT_ROOT / "data" / "fitness.db"
 SECRETS_PATH = PROJECT_ROOT / ".streamlit" / "secrets.toml"
 REQUIRED_SOURCE_TABLES = {"nutrition", "activities", "hobbies"}
-OPTIONAL_SOURCE_COLUMNS = {"feedback"}
+OPTIONAL_SOURCE_COLUMNS = {"feedback", "mood_after"}
 
 
 def _read_source_rows(

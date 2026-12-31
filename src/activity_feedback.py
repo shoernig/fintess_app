@@ -25,8 +25,36 @@ FEEDBACK_INPUT_LABEL_BY_VALUE = {
 }
 
 FEEDBACK_EDIT_LABEL_BY_VALUE = {
+    "none": "Keine Angabe",
     "good": "Gut gelaufen",
     "bad": "Nicht gut gelaufen",
+}
+
+MOOD_LABEL_TO_VALUE = {
+    "Keine Angabe": "none",
+    "Schlechter": "worse",
+    "Neutral": "neutral",
+    "Besser": "better",
+}
+
+MOOD_LABEL_BY_VALUE = {
+    "none": "Keine Angabe",
+    "worse": "🙁 Schlechter",
+    "neutral": "😐 Neutral",
+    "better": "😊 Besser",
+}
+
+MOOD_INPUT_LABEL_BY_VALUE = {
+    "Keine Angabe": "Keine Angabe",
+    "Schlechter": "🙁 Schlechter",
+    "Neutral": "😐 Neutral",
+    "Besser": "😊 Besser",
+}
+
+MOOD_MARKER_BY_VALUE = {
+    "worse": "🙁",
+    "neutral": "😐",
+    "better": "😊",
 }
 
 _FEEDBACK_ICON_DETAILS = {
@@ -47,6 +75,18 @@ def feedback_label(value: object) -> str:
     if value is None:
         return FEEDBACK_LABEL_BY_VALUE["none"]
     return FEEDBACK_LABEL_BY_VALUE.get(str(value), f"Unbekannt ({value})")
+
+
+def mood_label(value: object) -> str:
+    if value is None:
+        return MOOD_LABEL_BY_VALUE["none"]
+    return MOOD_LABEL_BY_VALUE.get(str(value), f"Unbekannt ({value})")
+
+
+def mood_marker(value: object) -> str:
+    if not isinstance(value, str):
+        return ""
+    return MOOD_MARKER_BY_VALUE.get(value, "")
 
 
 def feedback_icon_svg(value: object) -> str:
@@ -70,21 +110,30 @@ def render_feedback_legend() -> None:
         st.caption("Gut gelaufen")
         st.image(feedback_icon_svg("bad"), width=18, alt="Daumen runter")
         st.caption("Nicht gut gelaufen")
+        st.caption("Stimmung danach: 🙁 schlechter · 😐 neutral · 😊 besser")
 
 
 def update_feedback(
     table_name: Literal["activities", "hobbies"],
     entry_id: int,
     feedback: str,
+    mood_after: str,
 ) -> None:
     if table_name not in {"activities", "hobbies"}:
         raise ValueError(f"Unsupported feedback table: {table_name}")
     if feedback not in FEEDBACK_EDIT_LABEL_BY_VALUE:
         raise ValueError(f"Unsupported feedback value: {feedback}")
+    if mood_after not in MOOD_LABEL_BY_VALUE:
+        raise ValueError(f"Unsupported mood value: {mood_after}")
 
     execute_query(
-        f"UPDATE {table_name} SET feedback = :feedback WHERE id = :id",
-        {"id": entry_id, "feedback": feedback},
+        f"UPDATE {table_name} "
+        "SET feedback = :feedback, mood_after = :mood_after WHERE id = :id",
+        {
+            "id": entry_id,
+            "feedback": feedback,
+            "mood_after": mood_after,
+        },
     )
 
 
@@ -99,6 +148,7 @@ def render_feedback_editor(
 
     entry_labels = {}
     current_feedback = {}
+    current_mood = {}
     for record in entries.to_dict("records"):
         entry_id = int(record["id"])
         entry_date = date.fromisoformat(str(record["date"])[:10])
@@ -107,6 +157,7 @@ def render_feedback_editor(
             f"(Nr. {entry_id})"
         )
         current_feedback[entry_id] = record["feedback"]
+        current_mood[entry_id] = record["mood_after"]
 
     st.subheader("Feedback bei bestehendem Eintrag ändern")
     selected_entry_id = st.selectbox(
@@ -120,7 +171,13 @@ def render_feedback_editor(
         not isinstance(selected_feedback, str)
         or selected_feedback not in FEEDBACK_EDIT_LABEL_BY_VALUE
     ):
-        selected_feedback = None
+        selected_feedback = "none"
+    selected_mood = current_mood[selected_entry_id]
+    if (
+        not isinstance(selected_mood, str)
+        or selected_mood not in MOOD_LABEL_BY_VALUE
+    ):
+        selected_mood = "none"
 
     with st.form(f"{key_prefix}_feedback_form_{selected_entry_id}"):
         feedback_choice = st.segmented_control(
@@ -133,14 +190,31 @@ def render_feedback_editor(
             width="stretch",
             wrap=True,
         )
+        mood_after_choice = st.segmented_control(
+            "Stimmung danach",
+            options=list(MOOD_LABEL_BY_VALUE),
+            format_func=MOOD_LABEL_BY_VALUE.__getitem__,
+            default=selected_mood,
+            required=True,
+            key=f"{key_prefix}_mood_after_{selected_entry_id}",
+            width="stretch",
+            wrap=True,
+        )
         submitted = st.form_submit_button("Feedback speichern")
 
     if submitted:
         if (
             not isinstance(feedback_choice, str)
             or feedback_choice not in FEEDBACK_EDIT_LABEL_BY_VALUE
+            or not isinstance(mood_after_choice, str)
+            or mood_after_choice not in MOOD_LABEL_BY_VALUE
         ):
-            st.error("Bitte wähle einen Daumen aus.")
+            st.error("Bitte wähle Feedback und Stimmung danach aus.")
             return
-        update_feedback(table_name, selected_entry_id, feedback_choice)
+        update_feedback(
+            table_name,
+            selected_entry_id,
+            feedback_choice,
+            mood_after_choice,
+        )
         st.rerun()

@@ -27,7 +27,8 @@ SCHEMA_STATEMENTS = (
         distance DOUBLE PRECISION,
         calories_burned DOUBLE PRECISION,
         notes TEXT,
-        feedback TEXT NOT NULL DEFAULT 'none'
+        feedback TEXT NOT NULL DEFAULT 'none',
+        mood_after TEXT NOT NULL DEFAULT 'none'
     )
     """,
     """
@@ -50,17 +51,22 @@ SCHEMA_STATEMENTS = (
         hobby TEXT NOT NULL,
         duration DOUBLE PRECISION,
         notes TEXT,
-        feedback TEXT NOT NULL DEFAULT 'none'
+        feedback TEXT NOT NULL DEFAULT 'none',
+        mood_after TEXT NOT NULL DEFAULT 'none'
     )
     """,
     "ALTER TABLE nutrition ENABLE ROW LEVEL SECURITY",
     "ALTER TABLE activities ENABLE ROW LEVEL SECURITY",
     "ALTER TABLE activities ADD COLUMN IF NOT EXISTS feedback "
     "TEXT NOT NULL DEFAULT 'none'",
+    "ALTER TABLE activities ADD COLUMN IF NOT EXISTS mood_after "
+    "TEXT NOT NULL DEFAULT 'none'",
     "ALTER TABLE periods ENABLE ROW LEVEL SECURITY",
     "ALTER TABLE cycle_settings ENABLE ROW LEVEL SECURITY",
     "ALTER TABLE hobbies ENABLE ROW LEVEL SECURITY",
     "ALTER TABLE hobbies ADD COLUMN IF NOT EXISTS feedback "
+    "TEXT NOT NULL DEFAULT 'none'",
+    "ALTER TABLE hobbies ADD COLUMN IF NOT EXISTS mood_after "
     "TEXT NOT NULL DEFAULT 'none'",
 )
 
@@ -71,11 +77,13 @@ TABLE_COLUMNS = {
     ),
     "activities": (
         "id", "date", "sport", "duration", "distance",
-        "calories_burned", "notes", "feedback",
+        "calories_burned", "notes", "feedback", "mood_after",
     ),
     "periods": ("id", "start_date", "end_date"),
     "cycle_settings": ("key", "value"),
-    "hobbies": ("id", "date", "hobby", "duration", "notes", "feedback"),
+    "hobbies": (
+        "id", "date", "hobby", "duration", "notes", "feedback", "mood_after",
+    ),
 }
 
 DATE_COLUMNS = {

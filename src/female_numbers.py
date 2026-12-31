@@ -17,6 +17,30 @@ def delete_period_entry(entry_ids):
         "DELETE FROM periods WHERE id = :id",
         {"id": period_id}
     )
+    st.session_state.pop("period_to_edit", None)
+
+
+def update_period_entry(
+    period_id: int,
+    start_date: date,
+    end_date: date | None,
+) -> bool:
+    if end_date is not None and end_date < start_date:
+        return False
+
+    execute_query(
+        """
+        UPDATE periods
+        SET start_date = :start_date, end_date = :end_date
+        WHERE id = :id
+        """,
+        {
+            "id": period_id,
+            "start_date": start_date,
+            "end_date": end_date,
+        },
+    )
+    return True
 
 
 def female_stuff():
@@ -128,15 +152,119 @@ def female_stuff():
     periods = fetch_data("""
         SELECT id, start_date, end_date
         FROM periods
-        ORDER BY start_date DESC
+        ORDER BY start_date DESC, id DESC
     """)
+
+    st.subheader("📖 Periodeneinträge bearbeiten oder löschen")
 
     if periods.empty:
         st.info(
-            "Trage zunächst deine letzte Periode ein, "
-            "um deinen Zyklus-Kalender zu sehen."
+            "Es sind noch keine Perioden eingetragen. "
+            "Neue Einträge kannst du oben speichern."
         )
         return
+
+    periods_table = periods[["id", "start_date", "end_date"]].copy()
+    periods_table["start_date"] = periods_table["start_date"].map(
+        lambda value: date.fromisoformat(str(value)[:10]).strftime("%d.%m.%Y")
+    )
+    periods_table["end_date"] = periods_table["end_date"].map(
+        lambda value: (
+            date.fromisoformat(str(value)[:10]).strftime("%d.%m.%Y")
+            if pd.notna(value)
+            else "Nicht angegeben"
+        )
+    )
+    periods_table["delete"] = ":material/delete:"
+
+    st.dataframe(
+        periods_table,
+        hide_index=True,
+        column_config={
+            "id": st.column_config.NumberColumn("Nr.", format="%d"),
+            "start_date": st.column_config.TextColumn("Beginn"),
+            "end_date": st.column_config.TextColumn("Ende"),
+            "delete": st.column_config.ButtonColumn(
+                "Löschen",
+                help="Diese Periodenaufzeichnung löschen",
+                type="tertiary",
+                on_click=delete_period_entry,
+                args=(tuple(periods["id"].astype(int)),),
+                key="period_delete_action",
+            ),
+        },
+        alt="Gespeicherte Perioden mit Start- und Enddatum und Löschen-Schaltflächen",
+    )
+
+    period_labels = {}
+    for _, period in periods.iterrows():
+        period_id = int(period["id"])
+        period_start = date.fromisoformat(str(period["start_date"])[:10])
+        period_end = (
+            date.fromisoformat(str(period["end_date"])[:10])
+            if pd.notna(period["end_date"])
+            else None
+        )
+        end_label = (
+            period_end.strftime("%d.%m.%Y")
+            if period_end is not None
+            else "Nicht angegeben"
+        )
+        period_labels[period_id] = (
+            f"{period_start.strftime('%d.%m.%Y')} – {end_label} (Nr. {period_id})"
+        )
+
+    selected_period_id = st.selectbox(
+        "Eintrag zum Ändern auswählen",
+        options=list(period_labels),
+        format_func=period_labels.__getitem__,
+        key="period_to_edit",
+    )
+    selected_period = periods.loc[
+        periods["id"].astype(int) == selected_period_id
+    ].iloc[0]
+    selected_start = date.fromisoformat(
+        str(selected_period["start_date"])[:10]
+    )
+    selected_end = (
+        date.fromisoformat(str(selected_period["end_date"])[:10])
+        if pd.notna(selected_period["end_date"])
+        else None
+    )
+
+    with st.form(f"period_edit_form_{selected_period_id}"):
+        edited_start = st.date_input(
+            "Erster Tag der Periode",
+            value=selected_start,
+            format="DD.MM.YYYY",
+            key=f"period_start_{selected_period_id}",
+        )
+        has_end_date = st.checkbox(
+            "Enddatum ist eingetragen",
+            value=selected_end is not None,
+            key=f"period_has_end_{selected_period_id}",
+        )
+        edited_end = st.date_input(
+            "Letzter Tag der Periode",
+            value=selected_end or selected_start,
+            format="DD.MM.YYYY",
+            key=f"period_end_{selected_period_id}",
+        )
+        edit_submitted = st.form_submit_button("Änderungen speichern")
+
+    if edit_submitted:
+        new_end = edited_end if has_end_date else None
+        if not update_period_entry(
+            selected_period_id,
+            edited_start,
+            new_end,
+        ):
+            st.error("Das Enddatum darf nicht vor dem Startdatum liegen.")
+        else:
+            st.success("Der Periodeneintrag wurde aktualisiert.")
+            st.rerun()
+
+    st.divider()
 
     # --------------------------------------------------
     # LETZTE PERIODE
@@ -347,44 +475,6 @@ def female_stuff():
     )
 
     st.divider()
-
-    # --------------------------------------------------
-    # BISHERIGE PERIODEN
-    # --------------------------------------------------
-
-    st.subheader("📖 Deine bisherigen Perioden")
-
-    periods_table = periods[["id", "start_date", "end_date"]].copy()
-    periods_table["start_date"] = periods_table["start_date"].map(
-        lambda value: date.fromisoformat(str(value)[:10]).strftime("%d.%m.%Y")
-    )
-    periods_table["end_date"] = periods_table["end_date"].map(
-        lambda value: (
-            date.fromisoformat(str(value)[:10]).strftime("%d.%m.%Y")
-            if pd.notna(value)
-            else "Nicht angegeben"
-        )
-    )
-    periods_table["delete"] = ":material/delete:"
-
-    st.dataframe(
-        periods_table,
-        hide_index=True,
-        column_config={
-            "id": None,
-            "start_date": st.column_config.TextColumn("Beginn"),
-            "end_date": st.column_config.TextColumn("Ende"),
-            "delete": st.column_config.ButtonColumn(
-                "Löschen",
-                help="Diese Periodenaufzeichnung löschen",
-                type="tertiary",
-                on_click=delete_period_entry,
-                args=(tuple(periods["id"].astype(int)),),
-                key="period_delete_action",
-            ),
-        },
-        alt="Eingetragene Perioden mit Start- und Enddatum",
-    )
 
     # --------------------------------------------------
     # HINWEIS

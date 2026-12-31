@@ -8,7 +8,8 @@ from src.migrate_database import load_source_rows_from_bytes, migrate_rows
 
 
 def data_import_page() -> None:
-    st.title("Einmaliger Datenimport")
+    st.title("Datenimport", icon=":material/upload_file:")
+    st.caption("Eine vorhandene lokale Datenbank einmalig übernehmen.")
     st.warning(
         "Die ausgewählte SQLite-Datei wird an die App übertragen und nach "
         "Supabase importiert. Der Import bricht ab, falls die Zieltabelle "
@@ -28,6 +29,8 @@ def data_import_page() -> None:
         submitted = st.form_submit_button(
             "Datenbank importieren",
             type="primary",
+            icon=":material/upload_file:",
+            width="stretch",
         )
 
     if not submitted:

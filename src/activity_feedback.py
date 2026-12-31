@@ -39,16 +39,16 @@ MOOD_LABEL_TO_VALUE = {
 
 MOOD_LABEL_BY_VALUE = {
     "none": "Keine Angabe",
-    "worse": "🙁 Schlechter",
-    "neutral": "😐 Neutral",
-    "better": "😊 Besser",
+    "worse": "Schlechter",
+    "neutral": "Neutral",
+    "better": "Besser",
 }
 
 MOOD_INPUT_LABEL_BY_VALUE = {
     "Keine Angabe": "Keine Angabe",
-    "Schlechter": "🙁 Schlechter",
-    "Neutral": "😐 Neutral",
-    "Besser": "😊 Besser",
+    "Schlechter": "Schlechter",
+    "Neutral": "Neutral",
+    "Besser": "Besser",
 }
 
 MOOD_MARKER_BY_VALUE = {
@@ -105,12 +105,24 @@ def feedback_icon_svg(value: object) -> str:
 
 
 def render_feedback_legend() -> None:
-    with st.container(horizontal=True, gap="xxsmall", vertical_alignment="center"):
-        st.image(feedback_icon_svg("good"), width=18, alt="Daumen hoch")
-        st.caption("Gut gelaufen")
-        st.image(feedback_icon_svg("bad"), width=18, alt="Daumen runter")
-        st.caption("Nicht gut gelaufen")
-        st.caption("Stimmung danach: 🙁 schlechter · 😐 neutral · 😊 besser")
+    with st.container(horizontal=True, gap="small"):
+        st.badge("Gut gelaufen", icon=":material/thumb_up:", color="green")
+        st.badge("Nicht gut gelaufen", icon=":material/thumb_down:", color="red")
+        st.badge(
+            "Schlechter",
+            icon=":material/sentiment_dissatisfied:",
+            color="red",
+        )
+        st.badge(
+            "Neutral",
+            icon=":material/sentiment_neutral:",
+            color="gray",
+        )
+        st.badge(
+            "Besser",
+            icon=":material/sentiment_satisfied:",
+            color="green",
+        )
 
 
 def update_feedback(
@@ -200,7 +212,12 @@ def render_feedback_editor(
             width="stretch",
             wrap=True,
         )
-        submitted = st.form_submit_button("Feedback speichern")
+        submitted = st.form_submit_button(
+            "Feedback speichern",
+            type="primary",
+            icon=":material/save:",
+            width="stretch",
+        )
 
     if submitted:
         if (

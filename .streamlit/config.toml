@@ -1,0 +1,92 @@
+[theme]
+base = "light"
+font = "sans-serif"
+headingFont = "sans-serif"
+baseFontSize = 16
+baseFontWeight = 400
+headingFontSizes = ["36px", "30px", "24px", "20px", "16px", "14px"]
+headingFontWeights = [600, 600, 600, 600, 600, 600]
+metricValueFontSize = "1.8rem"
+metricValueFontWeight = 600
+baseRadius = "large"
+buttonRadius = "full"
+showWidgetBorder = true
+showSidebarBorder = false
+paddingTop = "1.5rem"
+paddingBottom = "2.5rem"
+
+[theme.light]
+primaryColor = "#476C56"
+backgroundColor = "#FBF9F4"
+secondaryBackgroundColor = "#F0F3EE"
+textColor = "#29352E"
+linkColor = "#476C56"
+borderColor = "#E4E5DC"
+codeBackgroundColor = "#F0F3EE"
+codeTextColor = "#29352E"
+greenColor = "#668B70"
+redColor = "#B36F6C"
+orangeColor = "#98764F"
+blueColor = "#5D89A2"
+violetColor = "#80719A"
+grayColor = "#717A70"
+chartCategoricalColors = [
+    "#7FA68A",
+    "#86AFC1",
+    "#D4AD7A",
+    "#B69CC9",
+    "#C98583",
+    "#99A66D",
+    "#6D8396",
+]
+dataframeBorderColor = "#E4E5DC"
+dataframeHeaderBackgroundColor = "#F0F3EE"
+dataframeHeaderTextColor = "#29352E"
+
+[theme.dark]
+primaryColor = "#486D57"
+backgroundColor = "#19211C"
+secondaryBackgroundColor = "#242D26"
+textColor = "#EEF0E8"
+linkColor = "#A8C8AE"
+borderColor = "#374139"
+codeBackgroundColor = "#242D26"
+codeTextColor = "#EEF0E8"
+greenColor = "#91B59A"
+redColor = "#D3948D"
+orangeColor = "#D3B48A"
+blueColor = "#8EB5C9"
+violetColor = "#B3A1C8"
+grayColor = "#A4AA9F"
+chartCategoricalColors = [
+    "#91B59A",
+    "#8EB5C9",
+    "#D3B48A",
+    "#B3A1C8",
+    "#D3948D",
+    "#A6B681",
+    "#98AFC1",
+]
+dataframeBorderColor = "#374139"
+dataframeHeaderBackgroundColor = "#242D26"
+dataframeHeaderTextColor = "#EEF0E8"
+
+[theme.light.sidebar]
+backgroundColor = "#F2F0E7"
+secondaryBackgroundColor = "#E9ECE5"
+textColor = "#29352E"
+linkColor = "#476C56"
+borderColor = "#E4E5DC"
+codeBackgroundColor = "#E9ECE5"
+codeTextColor = "#29352E"
+primaryColor = "#476C56"
+
+[theme.dark.sidebar]
+backgroundColor = "#1D2620"
+secondaryBackgroundColor = "#242D26"
+textColor = "#EEF0E8"
+linkColor = "#A8C8AE"
+borderColor = "#374139"
+codeBackgroundColor = "#242D26"
+codeTextColor = "#EEF0E8"
+primaryColor = "#486D57"

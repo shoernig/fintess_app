@@ -11,54 +11,61 @@ from src.data_import import data_import_page
 
 
 st.set_page_config(
-    page_title="My Fitness Tracker",
+    page_title="Fitness Tracker",
     page_icon="💪",
-    layout="wide"
+    layout="wide",
+    initial_sidebar_state="collapsed",
 )
+
+st.sidebar.title(
+    "Fitness Tracker",
+    icon=":material/monitor_heart:",
+)
+st.sidebar.caption("Dein persönlicher Gesundheitsüberblick")
 
 require_authorized_access()
 
 init_database()
 
-
-# Sidebar
-st.sidebar.title("💪 My Fitness Tracker")
-
-page = st.sidebar.radio(
-    "Navigation",
+page = st.navigation(
     [
-        "Dashboard",
-        "Ernährung",
-        "Sport", 
-        "Hobbys (Musik, Kunst, etc.)",
-        "Perioden- und Zyklus-Tracking 🩸🌸",
-        "Datenimport",
+        st.Page(
+            dashboard_page,
+            title="Dashboard",
+            icon=":material/dashboard:",
+            help="Dein Überblick über Ernährung, Bewegung und Zyklus.",
+        ),
+        st.Page(
+            nutrition_page,
+            title="Ernährung",
+            icon=":material/restaurant:",
+            help="Lebensmittel erfassen und Tageswerte im Blick behalten.",
+        ),
+        st.Page(
+            activity_page,
+            title="Sport",
+            icon=":material/fitness_center:",
+            help="Training dokumentieren und Feedback festhalten.",
+        ),
+        st.Page(
+            hobbys,
+            title="Hobbys",
+            icon=":material/palette:",
+            help="Kreative Aktivitäten und persönliche Interessen erfassen.",
+        ),
+        st.Page(
+            female_stuff,
+            title="Zyklus",
+            icon=":material/calendar_month:",
+            help="Zykluslänge, Perioden und Kalender verwalten.",
+        ),
+        st.Page(
+            data_import_page,
+            title="Datenimport",
+            icon=":material/upload_file:",
+            help="Vorhandene Fitness-Datenbank einmalig importieren.",
+        ),
     ],
-    label_visibility="collapsed",
+    position="top",
 )
-
-
-# Seiten laden
-if page == "Dashboard":
-
-    dashboard_page()
-
-elif page == "Ernährung":
-
-    nutrition_page()
-
-elif page == "Sport":
-
-    activity_page()
-
-elif page == "Perioden- und Zyklus-Tracking 🩸🌸":
-
-    female_stuff()
-
-elif page == "Hobbys (Musik, Kunst, etc.)":
-
-    hobbys()
-
-elif page == "Datenimport":
-
-    data_import_page()
+page.run()

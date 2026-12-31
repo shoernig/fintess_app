@@ -60,9 +60,13 @@ def get_all_foods():
 
 def nutrition_page():
 
-    st.title("🍎 Ernährungstracking")
+    st.title("Ernährung", icon=":material/restaurant:")
+    st.caption("Lebensmittel erfassen und deine Tageswerte im Blick behalten.")
 
-    st.subheader("Lebensmittel hinzufügen")
+    st.subheader(
+        "Lebensmittel hinzufügen",
+        icon=":material/add_shopping_cart:",
+    )
 
     all_foods = get_all_foods()
 
@@ -82,7 +86,7 @@ def nutrition_page():
         "Lebensmittel suchen",
         options=food_names,
         index=None,
-        placeholder="🔍 Lebensmittel eintippen...",
+        placeholder="Lebensmittel eintippen …",
         key="nutrition_food_select"
     )
 
@@ -107,7 +111,13 @@ def nutrition_page():
             f"{calories} kcal"
         )
 
-        if st.button("Lebensmittel hinzufügen", key="nutrition_add_entry"):
+        if st.button(
+            "Lebensmittel hinzufügen",
+            key="nutrition_add_entry",
+            type="primary",
+            icon=":material/add:",
+            width="stretch",
+        ):
             execute_query("""
                 INSERT INTO nutrition
                 (date, meal, food, quantity, calories,
@@ -131,7 +141,7 @@ def nutrition_page():
 
     st.divider()
 
-    st.subheader("Deine Ernährung")
+    st.subheader("Deine Ernährung", icon=":material/restaurant_menu:")
 
     selected_day = st.date_input(
         "Datum anzeigen",
@@ -248,23 +258,26 @@ def nutrition_page():
         if updates:
             st.rerun()
 
-        col1, col2 = st.columns(2)
-
-        col1.metric(
-            "Kalorien",
-            f"{df['calories'].sum():.0f} kcal"
-        )
-
-        col2.metric(
-            "Protein",
-            f"{df['protein'].sum():.1f} g"
-        )
+        with st.container(horizontal=True):
+            st.metric(
+                "Kalorien",
+                f"{df['calories'].sum():.0f} kcal",
+                border=True,
+            )
+            st.metric(
+                "Protein",
+                f"{df['protein'].sum():.1f} g",
+                border=True,
+            )
 
     else:
 
         st.info("Noch keine Lebensmittel eingetragen.")
 
-    with st.expander("➕ Neues Lebensmittel hinzufügen"):
+    with st.expander(
+        "Neues Lebensmittel hinzufügen",
+        icon=":material/add:",
+    ):
 
         new_category = st.selectbox(
             "Kategorie",

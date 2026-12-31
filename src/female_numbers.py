@@ -49,14 +49,17 @@ def update_period_entry(
 
 def female_stuff():
 
-    st.title("👩🏽 Female Page")
-    st.subheader("🌸 Zyklus Tracker")
+    st.title("Zyklus & Periode", icon=":material/calendar_month:")
+    st.caption("Zyklusdaten, Perioden und persönliche Einstellungen verwalten.")
 
     # --------------------------------------------------
     # ZYKLUS-EINSTELLUNGEN
     # --------------------------------------------------
 
-    st.subheader("⚙️ Zyklus-Einstellungen")
+    st.subheader(
+        "Zykluseinstellungen",
+        icon=":material/settings:",
+    )
 
     settings = fetch_data(
         "SELECT key, value FROM cycle_settings"
@@ -86,7 +89,12 @@ def female_stuff():
                 value=int(saved_settings.get("period_duration", 5))
             )
 
-        if st.form_submit_button("Einstellungen speichern"):
+        if st.form_submit_button(
+            "Einstellungen speichern",
+            type="primary",
+            icon=":material/save:",
+            width="stretch",
+        ):
             execute_query(
                 """
                 INSERT INTO cycle_settings (key, value)
@@ -112,7 +120,7 @@ def female_stuff():
     # PERIODE EINTRAGEN
     # --------------------------------------------------
 
-    st.subheader("🩸 Periode eintragen")
+    st.subheader("Periode eintragen", icon=":material/water_drop:")
 
     with st.form("period_form"):
 
@@ -126,7 +134,12 @@ def female_stuff():
             value=date.today() + timedelta(days=4)
         )
 
-        submitted = st.form_submit_button("Periode speichern")
+        submitted = st.form_submit_button(
+            "Periode speichern",
+            type="primary",
+            icon=":material/save:",
+            width="stretch",
+        )
 
         if submitted:
 
@@ -159,7 +172,10 @@ def female_stuff():
         ORDER BY start_date DESC, id DESC
     """)
 
-    st.subheader("📖 Periodeneinträge bearbeiten oder löschen")
+    st.subheader(
+        "Periodeneinträge",
+        icon=":material/edit_calendar:",
+    )
 
     if periods.empty:
         st.info(
@@ -254,7 +270,12 @@ def female_stuff():
             format="DD.MM.YYYY",
             key=f"period_end_{selected_period_id}",
         )
-        edit_submitted = st.form_submit_button("Änderungen speichern")
+        edit_submitted = st.form_submit_button(
+            "Änderungen speichern",
+            type="primary",
+            icon=":material/save:",
+            width="stretch",
+        )
 
     if edit_submitted:
         new_end = edited_end if has_end_date else None
@@ -321,26 +342,26 @@ def female_stuff():
     # AKTUELLER ZYKLUS
     # --------------------------------------------------
 
-    st.subheader("📊 Dein aktueller Zyklus")
+    st.subheader(
+        "Dein aktueller Zyklus",
+        icon=":material/monitor_heart:",
+    )
 
-    col1, col2, col3 = st.columns(3)
-
-    with col1:
+    with st.container(horizontal=True):
         st.metric(
             "Zyklustag",
-            cycle_day
+            cycle_day,
+            border=True,
         )
-
-    with col2:
         st.metric(
             "Nächste Periode",
-            next_period.strftime("%d.%m.%Y")
+            next_period.strftime("%d.%m.%Y"),
+            border=True,
         )
-
-    with col3:
         st.metric(
             "Eisprung (geschätzt)",
-            ovulation.strftime("%d.%m.%Y")
+            ovulation.strftime("%d.%m.%Y"),
+            border=True,
         )
 
     st.divider()
@@ -349,7 +370,7 @@ def female_stuff():
     # KALENDERANSICHT
     # --------------------------------------------------
 
-    st.subheader("📅 Zyklus-Kalender")
+    st.subheader("Zykluskalender", icon=":material/calendar_month:")
 
     year, month = render_calendar_controls(
         range(today.year - 1, today.year + 3),
@@ -405,18 +426,19 @@ def female_stuff():
 
     render_month_calendar(year, month, "period_calendar_day")
 
-    # Legende
-    st.markdown("""
-    **Legende:**
+    with st.container(horizontal=True, gap="small"):
+        st.badge("Periode", icon=":material/water_drop:", color="red")
+        st.badge(
+            "Fruchtbare Tage",
+            icon=":material/spa:",
+            color="green",
+        )
+        st.badge("Eisprung", icon=":material/star:", color="violet")
+        st.badge("Heute", icon=":material/today:", color="blue")
 
-    🩸 Periode · 🌸 Fruchtbare Tage · ⭐ Eisprung · 🔵 Heute
-    """)
-
-    st.info(
-        f"🌸 Geschätzter Eisprung: "
-        f"{ovulation.strftime('%d.%m.%Y')}  \n"
-        f"🩸 Nächste Periode: "
-        f"{next_period.strftime('%d.%m.%Y')}"
+    st.caption(
+        f"Geschätzter Eisprung: {ovulation:%d.%m.%Y} · "
+        f"Nächste Periode: {next_period:%d.%m.%Y}"
     )
 
     st.divider()

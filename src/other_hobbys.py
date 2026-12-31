@@ -24,9 +24,10 @@ def delete_activity(entry_ids):
     )
 
 def hobbys():
-    st.title("🎻🎨 Kreativität & Hobbys")
+    st.title("Hobbys & Kreativität", icon=":material/palette:")
+    st.caption("Persönliche Interessen und kreative Zeit festhalten.")
     render_feedback_legend()
-    st.subheader("Aktivität hinzufügen")
+    st.subheader("Aktivität hinzufügen", icon=":material/add_circle:")
 
     with st.form("hobby_form"):
         selected_date = st.date_input(
@@ -65,7 +66,10 @@ def hobbys():
         )
 
         submitted = st.form_submit_button(
-            "Aktivität speichern"
+            "Aktivität speichern",
+            type="primary",
+            icon=":material/save:",
+            width="stretch",
         )
 
         if submitted:
@@ -90,7 +94,7 @@ def hobbys():
 
             st.success("Aktivität erfolgreich gespeichert!")
 
-    st.subheader("Deine Aktivitäten")
+    st.subheader("Deine Aktivitäten", icon=":material/history:")
 
     df = fetch_data(
         "SELECT * FROM hobbies ORDER BY date DESC, id DESC"

@@ -3,10 +3,8 @@ import colorsys
 import hashlib
 from datetime import date, timedelta
 
-import matplotlib.pyplot as plt
 import pandas as pd
 import streamlit as st
-from matplotlib.colors import LinearSegmentedColormap
 
 from src.activity_feedback import (
     feedback_icon_svg,
@@ -41,6 +39,15 @@ CYCLE_PHASE_ORDER = [
     "Eisprung",
     "Lutealphase",
 ]
+CYCLE_PHASE_COLORS = {
+    "Menstruation": "#D9B6B0",
+    "Follikelphase": "#B7CCBB",
+    "Fruchtbare Tage": "#E7D7A8",
+    "Eisprung": "#AFC9D5",
+    "Lutealphase": "#C7C3D9",
+}
+CYCLE_RING_CHART_WIDTH = 280
+CYCLE_RING_CHART_HEIGHT = 180
 
 
 def activity_color(sport):
@@ -91,6 +98,16 @@ def cycle_phase_for_day(cycle_day, cycle_length, period_duration):
     return "Lutealphase"
 
 
+def cycle_phase_day_counts(cycle_length, period_duration):
+    return {
+        phase: sum(
+            cycle_phase_for_day(day, cycle_length, period_duration) == phase
+            for day in range(1, cycle_length + 1)
+        )
+        for phase in CYCLE_PHASE_ORDER
+    }
+
+
 def build_mood_heatmap_data(
     mood_entries,
     cycle_starts,
@@ -137,7 +154,8 @@ def build_mood_heatmap_data(
 
 def dashboard_page():
 
-    st.title("📊 Fitness Dashboard")
+    st.title("Fitness Dashboard", icon=":material/dashboard:")
+    st.caption("Dein Überblick über Ernährung, Bewegung und Zyklus.")
 
     today = date.today()
 
@@ -146,11 +164,11 @@ def dashboard_page():
         {"date": today}
     )
 
-    calories = nutrition["calories"].sum() if not nutrition.empty else 0
     protein = nutrition["protein"].sum() if not nutrition.empty else 0
 
     cycle_phase = "Nicht verfügbar"
     cycle_help = "Noch keine Periode eingetragen."
+    cycle_day = None
 
     periods = fetch_data("""
         SELECT start_date, end_date
@@ -189,19 +207,130 @@ def dashboard_page():
 
     st.subheader("Heute")
 
-    col2, col3 = st.columns(2)
-
-    #col1.metric("Kalorienaufnahme", f"{calories:.0f} kcal")
-    col2.metric("Protein", f"{protein:.1f} g")
-    col3.metric(
-        "Aktuelle Zyklusphase",
-        cycle_phase,
-        help=cycle_help
+    protein_col, cycle_col = st.columns(
+        [1, 1.25],
+        gap="medium",
+        vertical_alignment="center",
+        border=True,
     )
+    protein_col.metric(
+        "Protein",
+        f"{protein:.1f} g",
+    )
+    with cycle_col.container(
+        horizontal=True,
+        gap="small",
+        vertical_alignment="center",
+    ):
+        if cycle_day is not None:
+            phase_days = cycle_phase_day_counts(
+                cycle_length,
+                period_duration,
+            )
+            phase_data = [
+                {
+                    "name": phase,
+                    "value": phase_days[phase],
+                    "itemStyle": {
+                        "color": CYCLE_PHASE_COLORS[phase],
+                    },
+                }
+                for phase in CYCLE_PHASE_ORDER
+                if phase_days[phase] > 0
+            ]
+            st.echarts_chart(
+                {
+                    "tooltip": {
+                        "trigger": "item",
+                        "valueFormatter": "%d Tage",
+                    },
+                    "legend": {
+                        "orient": "vertical",
+                        "left": "58%",
+                        "top": "middle",
+                        "itemWidth": 9,
+                        "itemHeight": 9,
+                        "itemGap": 8,
+                        "textStyle": {"fontSize": 11},
+                    },
+                    "title": {
+                        "text": f"Tag {cycle_day}",
+                        "subtext": f"von {cycle_length}",
+                        "left": "24%",
+                        "top": "middle",
+                        "textAlign": "center",
+                        "itemGap": 2,
+                        "textStyle": {"fontSize": 14},
+                        "subtextStyle": {"fontSize": 11},
+                    },
+                    "series": [
+                        {
+                            "type": "pie",
+                            "name": "Zyklusphasen",
+                            "center": ["24%", "50%"],
+                            "radius": ["48%", "70%"],
+                            "startAngle": 90,
+                            "clockwise": True,
+                            "padAngle": 2,
+                            "label": {"show": False},
+                            "emphasis": {
+                                "scale": True,
+                                "scaleSize": 3,
+                            },
+                            "data": phase_data,
+                        },
+                        {
+                            "type": "gauge",
+                            "min": 0,
+                            "max": cycle_length,
+                            "center": ["24%", "50%"],
+                            "radius": "74%",
+                            "startAngle": 90,
+                            "endAngle": -270,
+                            "axisLine": {
+                                "lineStyle": {
+                                    "width": 3,
+                                    "color": [
+                                        [1, "rgba(102, 139, 112, 0.18)"]
+                                    ],
+                                },
+                            },
+                            "progress": {
+                                "show": True,
+                                "roundCap": True,
+                                "width": 3,
+                                "itemStyle": {"color": "#668B70"},
+                            },
+                            "pointer": {"show": False},
+                            "axisTick": {"show": False},
+                            "splitLine": {"show": False},
+                            "axisLabel": {"show": False},
+                            "anchor": {"show": False},
+                            "title": {"show": False},
+                            "detail": {"show": False},
+                            "data": [{"value": cycle_day}],
+                        },
+                    ],
+                },
+                width=CYCLE_RING_CHART_WIDTH,
+                height=CYCLE_RING_CHART_HEIGHT,
+                alt=(
+                    f"Zyklustag {cycle_day} von {cycle_length}; "
+                    f"aktuelle Phase: {cycle_phase}."
+                ),
+            )
+        st.metric(
+            "Aktuelle Zyklusphase",
+            cycle_phase,
+            help=cycle_help,
+        )
 
     st.divider()
 
-    st.subheader("Aktivitäten im Kalender")
+    st.subheader(
+        "Aktivitäten im Kalender",
+        icon=":material/calendar_month:",
+    )
     render_feedback_legend()
 
     year_data = fetch_data(
@@ -378,7 +507,10 @@ def dashboard_page():
         """
     )
 
-    st.subheader("Mood nach Zyklusphase und Aktivität")
+    st.subheader(
+        "Mood nach Zyklusphase und Aktivität",
+        icon=":material/mood:",
+    )
 
     if mood_entries.empty or periods.empty:
         st.info("Für die Heatmap fehlen Mood- oder Zyklusdaten.")
@@ -397,56 +529,111 @@ def dashboard_page():
         if heatmap_data.empty:
             st.info("Für die Heatmap fehlen Mood-Einträge mit Zykluszuordnung.")
         else:
-            fig, ax = plt.subplots(figsize=(9, 5))
-            mood_cmap = LinearSegmentedColormap.from_list(
-                "mood",
-                ["#E57373", "#BDBDBD", "#66BB6A"],
+            heatmap_long = (
+                heatmap_data.rename_axis("Zyklusphase")
+                .reset_index()
+                .melt(
+                    id_vars="Zyklusphase",
+                    var_name="Aktivität",
+                    value_name="Mood",
+                )
+                .dropna(subset=["Mood"])
             )
-            image = ax.imshow(
-                heatmap_data,
-                cmap=mood_cmap,
-                vmin=-1,
-                vmax=1,
-                aspect="auto",
-            )
-
-            ax.set_xticks(range(len(heatmap_data.columns)))
-            ax.set_xticklabels(
-                heatmap_data.columns,
-                rotation=45,
-                ha="right",
-            )
-            ax.set_yticks(range(len(heatmap_data.index)))
-            ax.set_yticklabels(heatmap_data.index)
-
-            for row in range(len(heatmap_data.index)):
-                for column in range(len(heatmap_data.columns)):
-                    value = heatmap_data.iloc[row, column]
-                    if pd.notna(value):
-                        ax.text(
-                            column,
-                            row,
-                            f"{value:.1f}",
-                            ha="center",
-                            va="center",
-                            color="#111111",
-                        )
-
-            ax.set_title("Mood nach Zyklusphase und Aktivität")
-            ax.set_xlabel("Aktivität")
-            ax.set_ylabel("Zyklusphase")
-            colorbar = fig.colorbar(image, ax=ax, ticks=[-1, 0, 1])
-            colorbar.set_label("Mood")
-            colorbar.ax.set_yticklabels(
-                ["Schlechter", "Neutral", "Besser"]
-            )
-            fig.tight_layout()
-            st.caption("Mood-Skala: schlechter = -1, neutral = 0, besser = 1.")
-            st.pyplot(
-                fig,
+            with st.container(horizontal=True, gap="small"):
+                st.badge(
+                    "Schlechter · −1",
+                    icon=":material/sentiment_dissatisfied:",
+                    color="red",
+                )
+                st.badge(
+                    "Neutral · 0",
+                    icon=":material/sentiment_neutral:",
+                    color="gray",
+                )
+                st.badge(
+                    "Besser · +1",
+                    icon=":material/sentiment_satisfied:",
+                    color="green",
+                )
+            st.caption("Die Zellen zeigen den durchschnittlichen Mood.")
+            st.echarts_chart(
+                {
+                    "tooltip": {
+                        "trigger": "item",
+                        "valueFormatter": "%.1f",
+                    },
+                    "grid": {
+                        "left": "3%",
+                        "right": "6%",
+                        "bottom": "12%",
+                        "top": "6%",
+                        "containLabel": True,
+                    },
+                    "dataset": {"source": heatmap_long},
+                    "xAxis": {
+                        "type": "category",
+                        "name": "Aktivität",
+                        "data": heatmap_long["Aktivität"].drop_duplicates().tolist(),
+                        "axisLabel": {
+                            "rotate": 25,
+                            "fontSize": 13,
+                            "fontWeight": "bold",
+                        },
+                    },
+                    "yAxis": {
+                        "type": "category",
+                        "name": "Zyklusphase",
+                        "axisLabel": {
+                            "fontSize": 13,
+                            "fontWeight": "bold",
+                        },
+                        "data": [
+                            phase
+                            for phase in heatmap_data.index
+                            if phase in heatmap_long["Zyklusphase"].values
+                        ],
+                    },
+                    "visualMap": {
+                        "type": "continuous",
+                        "min": -1,
+                        "max": 1,
+                        "dimension": 2,
+                        "show": False,
+                        "inRange": {
+                            "color": ["#D9B6B0", "#D8D6CB", "#B7CCBB"],
+                        },
+                    },
+                    "series": [
+                        {
+                            "type": "heatmap",
+                            "encode": {
+                                "x": "Aktivität",
+                                "y": "Zyklusphase",
+                                "value": "Mood",
+                                "tooltip": [
+                                    "Zyklusphase",
+                                    "Aktivität",
+                                    "Mood",
+                                ],
+                            },
+                            "label": {"show": False},
+                            "itemStyle": {
+                                "borderColor": "#F1EEE5",
+                                "borderWidth": 3,
+                                "borderRadius": 6,
+                            },
+                            "emphasis": {
+                                "itemStyle": {
+                                    "shadowBlur": 12,
+                                    "shadowColor": "rgba(60, 80, 65, 0.16)",
+                                }
+                            },
+                        }
+                    ],
+                },
+                height=420,
                 alt=(
-                    "Durchschnittlicher Mood nach Zyklusphase und "
-                    "Aktivität; schlechter rot, neutral grau, besser grün."
+                    "Durchschnittlicher Mood je Aktivität und Zyklusphase; "
+                    "schlechter ist rot, neutral beige-grau, besser salbeigrün."
                 ),
             )
-            plt.close(fig)

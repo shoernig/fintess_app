@@ -29,10 +29,11 @@ def delete_activity(entry_ids):
 
 def activity_page():
 
-    st.title("🏃 Sporttracking")
+    st.title("Training", icon=":material/fitness_center:")
+    st.caption("Aktivitäten, Trainingsdauer und dein Feedback an einem Ort.")
     render_feedback_legend()
 
-    st.subheader("Aktivität hinzufügen")
+    st.subheader("Aktivität hinzufügen", icon=":material/add_circle:")
 
     with st.form("activity_form"):
 
@@ -88,7 +89,10 @@ def activity_page():
         )
 
         submitted = st.form_submit_button(
-            "Kalorienverbrauch berechnen & speichern"
+            "Kalorienverbrauch berechnen & speichern",
+            type="primary",
+            icon=":material/save:",
+            width="stretch",
         )
 
         if submitted:
@@ -135,7 +139,7 @@ def activity_page():
     # AKTIVITÄTEN
     # =====================================
 
-    st.subheader("Deine Aktivitäten")
+    st.subheader("Deine Aktivitäten", icon=":material/history:")
 
     df = fetch_data(
         "SELECT * FROM activities ORDER BY date DESC, id DESC"
@@ -171,7 +175,10 @@ def activity_page():
         # GESAMTÜBERSICHT
         # =====================================
 
-        st.subheader("📊 Gesamtübersicht")
+        st.subheader(
+            "Gesamtübersicht",
+            icon=":material/insights:",
+        )
 
         dates = sorted(
             df["date"].unique(),
@@ -198,22 +205,22 @@ def activity_page():
         # Anzahl Aktivitäten
         total_activities = len(daily_df)
 
-        col1, col2, col3 = st.columns(3)
-
-        col1.metric(
-            "Trainingszeit",
-            f"{total_duration:.0f} Minuten"
-        )
-
-        col2.metric(
-            "Kalorienverbrauch",
-            f"{total_calories:.0f} kcal"
-        )
-
-        col3.metric(
-            "Aktivitäten",
-            f"{total_activities}"
-        )
+        with st.container(horizontal=True):
+            st.metric(
+                "Trainingszeit",
+                f"{total_duration:.0f} Minuten",
+                border=True,
+            )
+            st.metric(
+                "Kalorienverbrauch",
+                f"{total_calories:.0f} kcal",
+                border=True,
+            )
+            st.metric(
+                "Aktivitäten",
+                f"{total_activities}",
+                border=True,
+            )
 
     else:
 

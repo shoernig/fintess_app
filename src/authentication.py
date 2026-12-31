@@ -59,9 +59,17 @@ def require_authorized_access() -> None:
         st.stop()
 
     if not st.user.is_logged_in:
-        st.title("Persönlicher Fitness-Tracker")
-        st.write("Melde dich mit einem freigegebenen Google-Konto an.")
-        if st.button("Mit Google anmelden", type="primary"):
+        st.title(
+            "Willkommen zurück",
+            icon=":material/monitor_heart:",
+        )
+        st.caption("Melde dich mit einem freigegebenen Google-Konto an.")
+        if st.button(
+            "Mit Google anmelden",
+            type="primary",
+            icon=":material/login:",
+            width="stretch",
+        ):
             st.login()
         st.stop()
 
@@ -76,11 +84,16 @@ def require_authorized_access() -> None:
             "Dieses Google-Konto ist für den persönlichen Fitness-Tracker "
             "nicht freigegeben."
         )
-        if st.button("Abmelden"):
+        if st.button("Abmelden", icon=":material/logout:"):
             st.logout()
         st.stop()
 
     with st.sidebar:
         st.caption(f"Angemeldet als {user_email}")
-        if st.button("Abmelden", key="logout"):
+        if st.button(
+            "Abmelden",
+            key="logout",
+            icon=":material/logout:",
+            type="tertiary",
+        ):
             st.logout()

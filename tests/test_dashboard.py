@@ -29,6 +29,21 @@ class CyclePhaseTests(unittest.TestCase):
                     "mood_after": "better",
                 },
                 {
+                    "date": cycle_start + timedelta(days=1),
+                    "activity": "Laufen",
+                    "mood_after": "worse",
+                },
+                {
+                    "date": cycle_start + timedelta(days=2),
+                    "activity": "Radfahren",
+                    "mood_after": "neutral",
+                },
+                {
+                    "date": cycle_start + timedelta(days=3),
+                    "activity": "Schwimmen",
+                    "mood_after": "better",
+                },
+                {
                     "date": cycle_start + timedelta(days=5),
                     "activity": "Yoga",
                     "mood_after": "neutral",
@@ -50,10 +65,13 @@ class CyclePhaseTests(unittest.TestCase):
 
         self.assertEqual(
             heatmap_data.loc["Menstruation", "Padel"],
-            3,
+            0,
         )
         self.assertEqual(
             heatmap_data.loc["Follikelphase", "Yoga"],
-            3,
+            0,
         )
+        self.assertEqual(heatmap_data.loc["Menstruation", "Laufen"], -1)
+        self.assertEqual(heatmap_data.loc["Menstruation", "Radfahren"], 0)
+        self.assertEqual(heatmap_data.loc["Menstruation", "Schwimmen"], 1)
         self.assertNotIn("Lutealphase", heatmap_data.index)

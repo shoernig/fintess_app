@@ -33,7 +33,7 @@ ACTIVITY_COLORS = {
     "Malen": "#C2185B",
 }
 
-MOOD_SCORE_BY_VALUE = {"worse": 1, "neutral": 3, "better": 5}
+MOOD_SCORE_BY_VALUE = {"worse": -1, "neutral": 0, "better": 1}
 CYCLE_PHASE_ORDER = [
     "Menstruation",
     "Follikelphase",
@@ -405,8 +405,8 @@ def dashboard_page():
             image = ax.imshow(
                 heatmap_data,
                 cmap=mood_cmap,
-                vmin=1,
-                vmax=5,
+                vmin=-1,
+                vmax=1,
                 aspect="auto",
             )
 
@@ -435,13 +435,13 @@ def dashboard_page():
             ax.set_title("Mood nach Zyklusphase und Aktivität")
             ax.set_xlabel("Aktivität")
             ax.set_ylabel("Zyklusphase")
-            colorbar = fig.colorbar(image, ax=ax, ticks=[1, 3, 5])
+            colorbar = fig.colorbar(image, ax=ax, ticks=[-1, 0, 1])
             colorbar.set_label("Mood")
             colorbar.ax.set_yticklabels(
                 ["Schlechter", "Neutral", "Besser"]
             )
             fig.tight_layout()
-            st.caption("Mood-Skala: schlechter = 1, neutral = 3, besser = 5.")
+            st.caption("Mood-Skala: schlechter = -1, neutral = 0, besser = 1.")
             st.pyplot(
                 fig,
                 alt=(

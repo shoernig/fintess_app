@@ -63,6 +63,7 @@ def render_month_calendar(
     key_prefix: str,
     day_content: Callable[[date, bool], None] | None = None,
     day_label_suffix: Callable[[date], str] | None = None,
+    day_height: int | None = None,
 ) -> None:
     st.markdown(f"### {MONTH_NAMES[month - 1]} {year}")
 
@@ -79,6 +80,8 @@ def render_month_calendar(
                 with st.container(
                     key=calendar_day_key(key_prefix, day),
                     border=True,
+                    gap="xxsmall",
+                    height=day_height if day_height is not None else "content",
                 ):
                     day_label = (
                         f"**{day.day}**"

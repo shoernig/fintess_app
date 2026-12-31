@@ -89,17 +89,18 @@ def mood_marker(value: object) -> str:
     return MOOD_MARKER_BY_VALUE.get(value, "")
 
 
-def feedback_icon_svg(value: object) -> str:
+def feedback_icon_svg(value: object, *, size: int = 24) -> str:
     if not isinstance(value, str):
         return ""
     icon = _FEEDBACK_ICON_DETAILS.get(value)
     if icon is None:
         return ""
 
-    _, color, path = icon
+    label, color, path = icon
     return (
-        '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" '
-        'viewBox="0 0 24 24">'
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" '
+        f'height="{size}" viewBox="0 0 24 24" role="img" '
+        f'aria-label="{label}">'
         f'<path fill="{color}" d="{path}"/></svg>'
     )
 

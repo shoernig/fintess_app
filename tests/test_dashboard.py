@@ -112,6 +112,38 @@ class CyclePhaseTests(unittest.TestCase):
                 },
             ]
         )
+        month_sports = pd.DataFrame(
+            [
+                {
+                    "date": cycle_start,
+                    "sport": "Padel",
+                    "feedback": "good",
+                    "mood_after": "better",
+                },
+                {
+                    "date": cycle_start + timedelta(days=1),
+                    "sport": "<script>alert(1)</script>",
+                    "feedback": "good",
+                    "mood_after": "better",
+                },
+            ]
+        )
+        month_hobbies = pd.DataFrame(
+            [
+                {
+                    "date": cycle_start,
+                    "hobby": "Geige",
+                    "feedback": "bad",
+                    "mood_after": "neutral",
+                },
+                {
+                    "date": cycle_start,
+                    "hobby": "Malen",
+                    "feedback": "good",
+                    "mood_after": "worse",
+                },
+            ]
+        )
 
         def fetch_data(query, params=None):
             if "FROM nutrition" in query:
@@ -134,19 +166,9 @@ class CyclePhaseTests(unittest.TestCase):
             if "FROM activities" in query and "UNION ALL" in query:
                 return mood_entries
             if "FROM activities" in query:
-                return pd.DataFrame(
-                    columns=["date", "sport", "feedback", "mood_after"]
-                )
+                return month_sports
             if "FROM hobbies" in query:
-                return pd.DataFrame(
-                    columns=[
-                        "date",
-                        "hobby",
-                        "duration",
-                        "feedback",
-                        "mood_after",
-                    ]
-                )
+                return month_hobbies
             self.fail(f"Unexpected query: {query}")
 
         with patch("src.dashboard.fetch_data", side_effect=fetch_data):
@@ -155,6 +177,52 @@ class CyclePhaseTests(unittest.TestCase):
             ).run()
 
         self.assertFalse(app.exception)
+        day_popovers = app.get("popover")
+        self.assertEqual(
+            [popover.proto.popover.label for popover in day_popovers],
+            ["+1"],
+        )
+        self.assertEqual(
+            [popover.proto.popover.icon for popover in day_popovers],
+            [":material/more_horiz:"],
+        )
+        calendar_cells = [
+            element
+            for element in app.get("container")
+            if element.key is not None
+            and element.key.startswith("calendar_day_")
+        ]
+        self.assertTrue(calendar_cells)
+        self.assertTrue(
+            all(
+                cell.proto.height_config.pixel_height == 136
+                for cell in calendar_cells
+            )
+        )
+        calendar_text = [element.value for element in app.markdown]
+        self.assertTrue(
+            any(
+                "fitness_center" in value and "Padel" in value
+                for value in calendar_text
+            )
+        )
+        self.assertTrue(
+            any(
+                "interests" in value and "Geige" in value
+                for value in calendar_text
+            )
+        )
+        self.assertTrue(any("Malen" in value for value in calendar_text))
+        self.assertTrue(
+            any('fill="#15803D"' in value for value in calendar_text)
+        )
+        self.assertTrue(
+            any('fill="#B91C1C"' in value for value in calendar_text)
+        )
+        self.assertTrue(
+            any("&lt;script&gt;alert(1)&lt;/script&gt;" in value for value in calendar_text)
+        )
+        self.assertFalse(any("<script>" in value for value in calendar_text))
         chart_specs = {
             chart.spec["series"][0]["type"]: chart.spec
             for chart in app.echarts_chart

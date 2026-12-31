@@ -2,6 +2,7 @@ import calendar
 import colorsys
 import hashlib
 from datetime import date, timedelta
+from html import escape
 
 import pandas as pd
 import streamlit as st
@@ -48,6 +49,7 @@ CYCLE_PHASE_COLORS = {
 }
 CYCLE_RING_CHART_WIDTH = 280
 CYCLE_RING_CHART_HEIGHT = 180
+MAX_VISIBLE_CALENDAR_ACTIVITIES = 2
 
 
 def activity_color(sport):
@@ -69,16 +71,8 @@ def activity_background_color(sport):
     )
 
 
-def activity_icon(activity_type, activity_name):
-    if activity_type == "sport":
-        return "fitness_center"
-
-    name = activity_name.casefold()
-    if any(word in name for word in ("geige", "gitarre", "klavier", "musik", "singen")):
-        return "music_note"
-    if any(word in name for word in ("malen", "kunst", "zeichnen", "basteln")):
-        return "brush"
-    return "interests"
+def activity_icon(activity_type):
+    return "fitness_center" if activity_type == "sport" else "interests"
 
 
 def cycle_phase_for_day(cycle_day, cycle_length, period_duration):
@@ -332,6 +326,10 @@ def dashboard_page():
         icon=":material/calendar_month:",
     )
     render_feedback_legend()
+    st.caption(
+        ":material/fitness_center: Sport · :material/interests: Hobby · "
+        "Farbe kennzeichnet die Aktivität; +N zeigt weitere Einträge."
+    )
 
     year_data = fetch_data(
         "SELECT DISTINCT EXTRACT(YEAR FROM date)::INTEGER AS year "
@@ -429,18 +427,20 @@ def dashboard_page():
 
     for activity_date, activities in activities_by_day.items():
         for index, (activity_name, _, _, _) in enumerate(activities):
-            activity_key = f"calendar_activity_{activity_date.isoformat()}_{index}"
+            detail_key = (
+                f"calendar_activity_detail_{activity_date.isoformat()}_{index}"
+            )
             color = activity_color(activity_name)
             background_color = activity_background_color(activity_name)
             activity_styles.append(
-                f".st-key-{activity_key} {{ "
-                f"border: 2px solid {color}; border-radius: 0.5rem; "
-                f"padding: 0.125rem 0.1rem; "
+                f".st-key-{detail_key} {{ "
+                f"border: 1px solid {color}; border-radius: 0.5rem; "
+                f"padding: 0.125rem 0.25rem; "
                 f"background-color: {background_color}; color: #000; "
                 "} "
-                f".st-key-{activity_key} p {{ "
+                f".st-key-{detail_key} p {{ "
                 "color: #000 !important; font-size: 0.75rem; "
-                "overflow-wrap: anywhere; }"
+                "margin: 0; }"
             )
 
     if activity_styles:
@@ -451,39 +451,103 @@ def dashboard_page():
     if month_sports.empty and month_hobbies.empty:
         st.info("Für diesen Monat sind noch keine Aktivitäten eingetragen.")
 
+    def render_activity_detail(day: date, index: int, activity) -> None:
+        activity_name, activity_type, feedback, mood_after = activity
+        detail_key = (
+            f"calendar_activity_detail_{day.isoformat()}_{index}"
+        )
+        with st.container(
+            key=detail_key,
+            horizontal=True,
+            gap="xxsmall",
+            vertical_alignment="center",
+        ):
+            st.markdown(
+                f":material/{activity_icon(activity_type)}: {activity_name}"
+            )
+            marker_svg = feedback_icon_svg(feedback)
+            mood_icon = mood_marker(mood_after)
+            if marker_svg or mood_icon:
+                with st.container(
+                    horizontal=True,
+                    gap="xxsmall",
+                    vertical_alignment="center",
+                ):
+                    if marker_svg:
+                        st.image(
+                            marker_svg,
+                            width=16,
+                            alt=feedback_label(feedback),
+                        )
+                    if mood_icon:
+                        st.markdown(mood_icon)
+
     def render_dashboard_day(day: date, is_selected_month: bool) -> None:
         if not is_selected_month:
             return
-        for index, (
-            activity_name,
-            activity_type,
-            feedback,
-            mood_after,
-        ) in enumerate(activities_by_day.get(day, [])):
-            activity_key = (
-                f"calendar_activity_{day.isoformat()}_{index}"
+        day_activities = activities_by_day.get(day, [])
+        if not day_activities:
+            return
+
+        visible_activities = day_activities[
+            :MAX_VISIBLE_CALENDAR_ACTIVITIES
+        ]
+        for index, activity in enumerate(visible_activities):
+            activity_name, activity_type, feedback, mood_after = activity
+            color = activity_color(activity_name)
+            background_color = activity_background_color(activity_name)
+            activity_type_label = (
+                "Sport" if activity_type == "sport" else "Hobby"
             )
-            with st.container(key=activity_key):
-                st.markdown(
-                    f":material/{activity_icon(activity_type, activity_name)}:  \n"
-                    f"{activity_name}"
+            symbol_style = (
+                "display:inline-block;font-family:'Material Symbols Rounded';"
+                "font-weight:400;user-select:none;vertical-align:bottom;"
+                "white-space:nowrap;overflow-wrap:normal;"
+            )
+            feedback_icon = feedback_icon_svg(feedback, size=14)
+            activity_label = " ".join(
+                part
+                for part in (
+                    f'<span role="img" '
+                    f'aria-label="{activity_type_label}" '
+                    f'style="{symbol_style}">'
+                    f"{activity_icon(activity_type)}</span>",
+                    escape(activity_name),
+                    feedback_icon,
+                    mood_marker(mood_after),
                 )
-                marker_svg = feedback_icon_svg(feedback)
-                mood_icon = mood_marker(mood_after)
-                if marker_svg or mood_icon:
-                    with st.container(
-                        horizontal=True,
-                        gap="xxsmall",
-                        vertical_alignment="center",
-                    ):
-                        if marker_svg:
-                            st.image(
-                                marker_svg,
-                                width=16,
-                                alt=feedback_label(feedback),
-                            )
-                        if mood_icon:
-                            st.markdown(mood_icon)
+                if part
+            )
+            st.markdown(
+                f'<span style="display:inline-block;box-sizing:border-box;'
+                f'max-width:100%;border:1px solid {color};'
+                f'border-radius:0.5rem;padding:0.125rem 0.25rem;'
+                f'background-color:{background_color};color:#000;'
+                "font-size:0.7rem;font-weight:500;line-height:1.1;"
+                f'overflow-wrap:anywhere;">{activity_label}</span>',
+                unsafe_allow_html=True,
+            )
+
+        overflow_activities = day_activities[
+            MAX_VISIBLE_CALENDAR_ACTIVITIES:
+        ]
+        if overflow_activities:
+            overflow_count = len(overflow_activities)
+            with st.popover(
+                f"+{overflow_count}",
+                icon=":material/more_horiz:",
+                help=f"{overflow_count} weitere Aktivitäten anzeigen",
+                width="stretch",
+                wrap=False,
+                size="small",
+                key=f"calendar_activity_overflow_{day.isoformat()}",
+            ):
+                st.caption(f"Weitere Aktivitäten · {day:%d.%m.%Y}")
+                for index, activity in enumerate(
+                    overflow_activities,
+                    start=MAX_VISIBLE_CALENDAR_ACTIVITIES,
+                ):
+                    render_activity_detail(day, index, activity)
 
     render_month_calendar(
         selected_year,
@@ -493,6 +557,7 @@ def dashboard_page():
         day_label_suffix=lambda day: (
             ":small[🩸]" if day in period_days else ""
         ),
+        day_height=136,
     )
 
     mood_entries = fetch_data(
@@ -555,7 +620,7 @@ def dashboard_page():
                     icon=":material/sentiment_satisfied:",
                     color="green",
                 )
-            st.caption("Die Zellen zeigen den durchschnittlichen Mood.")
+            st.caption("Die Zellen zeigen die durchschnittlichen Stimmung nach der jeweiligen Aktivität.")
             st.echarts_chart(
                 {
                     "tooltip": {

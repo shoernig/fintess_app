@@ -3,6 +3,13 @@ import streamlit as st
 from datetime import date
 from src.database import execute_query, fetch_data
 from src.calories import SPORTS, estimate_activity_calories
+from src.activity_feedback import (
+    FEEDBACK_INPUT_LABEL_BY_VALUE,
+    FEEDBACK_LABEL_TO_VALUE,
+    feedback_label,
+    render_feedback_editor,
+    render_feedback_legend,
+)
 
 
 def delete_activity(entry_ids):
@@ -20,6 +27,7 @@ def delete_activity(entry_ids):
 def activity_page():
 
     st.title("🏃 Sporttracking")
+    render_feedback_legend()
 
     st.subheader("Aktivität hinzufügen")
 
@@ -55,12 +63,27 @@ def activity_page():
         )
 
         notes = st.text_area("Notizen")
+        feedback_choice = st.segmented_control(
+            "Wie lief es?",
+            options=list(FEEDBACK_LABEL_TO_VALUE),
+            format_func=FEEDBACK_INPUT_LABEL_BY_VALUE.__getitem__,
+            default="Keine Angabe",
+            required=True,
+            key="activity_feedback",
+            width="stretch",
+            wrap=True,
+        )
 
         submitted = st.form_submit_button(
             "Kalorienverbrauch berechnen & speichern"
         )
 
         if submitted:
+
+            feedback = FEEDBACK_LABEL_TO_VALUE.get(feedback_choice)
+            if feedback is None:
+                st.error("Bitte wähle eine Feedback-Option aus.")
+                st.stop()
 
             calories = estimate_activity_calories(
                 sport=sport,
@@ -72,9 +95,9 @@ def activity_page():
             execute_query("""
                 INSERT INTO activities
                 (date, sport, duration, distance,
-                calories_burned, notes)
+                calories_burned, notes, feedback)
                 VALUES (:date, :sport, :duration, :distance,
-                        :calories_burned, :notes)
+                        :calories_burned, :notes, :feedback)
             """, {
                 "date": selected_date,
                 "sport": sport,
@@ -82,6 +105,7 @@ def activity_page():
                 "distance": 0,
                 "calories_burned": calories,
                 "notes": notes,
+                "feedback": feedback,
             })
 
             st.success(
@@ -105,6 +129,7 @@ def activity_page():
     if not df.empty:
 
         table_df = df.copy()
+        table_df["feedback"] = table_df["feedback"].map(feedback_label)
         table_df["delete"] = ":material/delete:"
 
         st.dataframe(
@@ -122,6 +147,7 @@ def activity_page():
             },
             alt="Gespeicherte sportliche Aktivitäten"
         )
+        render_feedback_editor(df, "activities", "sport", "activity")
 
         st.divider()
 

@@ -1,6 +1,13 @@
 import streamlit as st
 from datetime import date
 from src.database import execute_query, fetch_data 
+from src.activity_feedback import (
+    FEEDBACK_INPUT_LABEL_BY_VALUE,
+    FEEDBACK_LABEL_TO_VALUE,
+    feedback_label,
+    render_feedback_editor,
+    render_feedback_legend,
+)
 
 def delete_activity(entry_ids):
     click = st.session_state.get("activity_delete_action")
@@ -15,6 +22,7 @@ def delete_activity(entry_ids):
 
 def hobbys():
     st.title("🎻🎨 Kreativität & Hobbys")
+    render_feedback_legend()
     st.subheader("Aktivität hinzufügen")
 
     with st.form("hobby_form"):
@@ -32,21 +40,37 @@ def hobbys():
         )
 
         notes = st.text_area("Notizen")
+        feedback_choice = st.segmented_control(
+            "Wie lief es?",
+            options=list(FEEDBACK_LABEL_TO_VALUE),
+            format_func=FEEDBACK_INPUT_LABEL_BY_VALUE.__getitem__,
+            default="Keine Angabe",
+            required=True,
+            key="hobby_feedback",
+            width="stretch",
+            wrap=True,
+        )
 
         submitted = st.form_submit_button(
             "Aktivität speichern"
         )
 
         if submitted:
+            feedback = FEEDBACK_LABEL_TO_VALUE.get(feedback_choice)
+            if feedback is None:
+                st.error("Bitte wähle eine Feedback-Option aus.")
+                st.stop()
+
             execute_query("""
                 INSERT INTO hobbies
-                (date, hobby, duration, notes)
-                VALUES (:date, :hobby, :duration, :notes)
+                (date, hobby, duration, notes, feedback)
+                VALUES (:date, :hobby, :duration, :notes, :feedback)
             """, {
                 "date": selected_date,
                 "hobby": hobby,
                 "duration": duration,
                 "notes": notes,
+                "feedback": feedback,
             })
 
             st.success("Aktivität erfolgreich gespeichert!")
@@ -60,6 +84,7 @@ def hobbys():
     if not df.empty:
 
         table_df = df.copy()
+        table_df["feedback"] = table_df["feedback"].map(feedback_label)
         table_df["delete"] = ":material/delete:"
 
         st.dataframe(
@@ -77,6 +102,7 @@ def hobbys():
             },
             alt="Gespeicherte Hobbys"
         )
+        render_feedback_editor(df, "hobbies", "hobby", "hobby")
 
         st.divider()
 

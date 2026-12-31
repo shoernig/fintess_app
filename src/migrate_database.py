@@ -19,6 +19,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_SOURCE = PROJECT_ROOT / "data" / "fitness.db"
 SECRETS_PATH = PROJECT_ROOT / ".streamlit" / "secrets.toml"
 REQUIRED_SOURCE_TABLES = {"nutrition", "activities", "hobbies"}
+OPTIONAL_SOURCE_COLUMNS = {"feedback"}
 
 
 def _read_source_rows(
@@ -44,14 +45,39 @@ def _read_source_rows(
             table_rows[table] = []
             continue
 
-        selected_columns = ", ".join(f'"{column}"' for column in columns)
+        source_columns = {
+            row[1]
+            for row in source.execute(f'PRAGMA table_info("{table}")')
+        }
+        missing_columns = [
+            column for column in columns if column not in source_columns
+        ]
+        unsupported_missing_columns = [
+            column
+            for column in missing_columns
+            if column not in OPTIONAL_SOURCE_COLUMNS
+        ]
+        if unsupported_missing_columns:
+            raise RuntimeError(
+                f"SQLite table {table!r} is missing required columns: "
+                + ", ".join(unsupported_missing_columns)
+            )
+
+        selected_source_columns = [
+            column for column in columns if column in source_columns
+        ]
+        selected_columns = ", ".join(
+            f'"{column}"' for column in selected_source_columns
+        )
         ordering = "id" if "id" in columns else "key"
         cursor = source.execute(
             f'SELECT {selected_columns} FROM "{table}" ORDER BY "{ordering}"'
         )
         table_rows[table] = []
         for result in cursor.fetchall():
-            row = dict(zip(columns, result))
+            row = dict(zip(selected_source_columns, result))
+            for column in missing_columns:
+                row[column] = "none"
             for column in DATE_COLUMNS.get(table, ()):
                 if row[column] is not None:
                     row[column] = date.fromisoformat(str(row[column])[:10])

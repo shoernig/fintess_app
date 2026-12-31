@@ -5,6 +5,11 @@ from datetime import date, timedelta
 
 import streamlit as st
 
+from src.activity_feedback import (
+    feedback_icon_svg,
+    feedback_label,
+    render_feedback_legend,
+)
 from src.database import fetch_data
 
 
@@ -128,6 +133,7 @@ def dashboard_page():
     st.divider()
 
     st.subheader("Aktivitäten im Kalender")
+    render_feedback_legend()
 
     months = [
         "Januar", "Februar", "März", "April", "Mai", "Juni",
@@ -192,7 +198,7 @@ def dashboard_page():
 
     month_sports = fetch_data(
         """
-        SELECT date, sport
+        SELECT date, sport, feedback
         FROM activities
         WHERE date BETWEEN :start_date AND :end_date
         ORDER BY date, id
@@ -202,7 +208,7 @@ def dashboard_page():
 
     month_hobbies = fetch_data(
         """
-        SELECT date, hobby
+        SELECT date, hobby, feedback
         FROM hobbies
         WHERE date BETWEEN :start_date AND :end_date
         ORDER BY date, id
@@ -214,13 +220,13 @@ def dashboard_page():
     for _, activity in month_sports.iterrows():
         activity_date = date.fromisoformat(str(activity["date"])[:10])
         activities_by_day.setdefault(activity_date, []).append(
-            (str(activity["sport"]), "sport")
+            (str(activity["sport"]), "sport", activity["feedback"])
         )
 
     for _, activity in month_hobbies.iterrows():
         activity_date = date.fromisoformat(str(activity["date"])[:10])
         activities_by_day.setdefault(activity_date, []).append(
-            (str(activity["hobby"]), "hobby")
+            (str(activity["hobby"]), "hobby", activity["feedback"])
         )
 
     activity_styles = []
@@ -238,7 +244,7 @@ def dashboard_page():
             )
 
     for activity_date, activities in activities_by_day.items():
-        for index, (activity_name, _) in enumerate(activities):
+        for index, (activity_name, _, _) in enumerate(activities):
             activity_key = f"calendar_activity_{activity_date.isoformat()}_{index}"
             color = activity_color(activity_name)
             background_color = activity_background_color(activity_name)
@@ -288,7 +294,11 @@ def dashboard_page():
                         if day in period_days:
                             day_label += " :small[🩸]"
                         st.markdown(day_label)
-                        for index, (activity_name, activity_type) in enumerate(
+                        for index, (
+                            activity_name,
+                            activity_type,
+                            feedback,
+                        ) in enumerate(
                             activities_by_day.get(day, [])
                         ):
                             activity_key = (
@@ -299,3 +309,10 @@ def dashboard_page():
                                     f":material/{activity_icon(activity_type, activity_name)}:  \n"
                                     f"{activity_name}"
                                 )
+                                marker_svg = feedback_icon_svg(feedback)
+                                if marker_svg:
+                                    st.image(
+                                        marker_svg,
+                                        width=16,
+                                        alt=feedback_label(feedback),
+                                    )

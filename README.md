@@ -3,6 +3,8 @@
 The app stores nutrition, activity, hobby, and cycle data in Supabase
 PostgreSQL. Access is restricted to verified Google accounts listed in
 Streamlit Secrets.
+Sport and hobby entries include optional feedback, shown as a thumbs-up or
+thumbs-down marker in the dashboard calendar.
 
 ## Configure Supabase and sign-in
 

@@ -14,6 +14,10 @@ SPORTS = {
     "Fitnessstudio": {
         "normal": 4.0,
         "intensiv": 6.0
+    },
+    "Spazieren": {
+        "normal": 3.5,
+        "intensiv": 4.5
     }
 }
 
